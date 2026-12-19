@@ -8,6 +8,7 @@ const SplitTunnel = lazy(() => import('./pages/SplitTunnel'))
 const Multi = lazy(() => import('./pages/Multi'))
 const CdnNodes = lazy(() => import('./pages/CdnNodes'))
 const DnsExit = lazy(() => import('./pages/DnsExit'))
+const DnsCompare = lazy(() => import('./pages/DnsCompare'))
 const Stun = lazy(() => import('./pages/Stun'))
 const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="multi" element={<Multi />} />
             <Route path="cdn-node-lookup" element={<CdnNodes />} />
             <Route path="dns-exit-lookup" element={<DnsExit />} />
+            <Route path="dns-compare" element={<DnsCompare />} />
             <Route path="stun" element={<Stun />} />
             <Route path="query" element={<Query />} />
             <Route path="ip-calc" element={<IpCalc />} />

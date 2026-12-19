@@ -1,4 +1,4 @@
-import { fetchJson } from './net'
+import { fetchJson, sleep } from './net'
 
 const V4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 export const isIPv4 = (s: string) => V4.test(s.trim())
@@ -72,11 +72,32 @@ export interface GeoSummary {
 
 const geoCache = new Map<string, Promise<GeoSummary>>()
 
-/** 通过 api.ip.sb 查询任意 IP 的归属地（带内存缓存） */
+/** api.ip.sb starts refusing when a page fires dozens of lookups at once: run at most a few at a time */
+const GEO_CONCURRENCY = 4
+let geoActive = 0
+const geoQueue: Array<() => void> = []
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (geoActive >= GEO_CONCURRENCY) await new Promise<void>((r) => geoQueue.push(r))
+  geoActive++
+  try {
+    return await fn()
+  } finally {
+    geoActive--
+    geoQueue.shift()?.()
+  }
+}
+
+const fetchGeo = (ip: string) =>
+  limited(() => fetchJson<IpSbGeo>(`https://api.ip.sb/geoip/${encodeURIComponent(ip)}`, { timeout: 8000 })).catch(async () => {
+    await sleep(800)
+    return limited(() => fetchJson<IpSbGeo>(`https://api.ip.sb/geoip/${encodeURIComponent(ip)}`, { timeout: 8000 }))
+  })
+
+/** 通过 api.ip.sb 查询任意 IP 的归属地（带内存缓存、并发限制和一次重试） */
 export function lookupGeo(ip: string): Promise<GeoSummary> {
   let p = geoCache.get(ip)
   if (!p) {
-    p = fetchJson<IpSbGeo>(`https://api.ip.sb/geoip/${encodeURIComponent(ip)}`, { timeout: 8000 }).then((d) => ({
+    p = fetchGeo(ip).then((d) => ({
       ip,
       countryCode: d.country_code,
       geoString: joinGeo(d.country, d.region !== d.city ? d.region : undefined, d.city, d.isp || d.organization),

@@ -9,6 +9,7 @@ const NAV: Array<{ to: string; label: Key; title: Key }> = [
   { to: '/multi', label: 'nav.multi', title: 'nav.multi.title' },
   { to: '/cdn-node-lookup', label: 'nav.cdn', title: 'nav.cdn.title' },
   { to: '/dns-exit-lookup', label: 'nav.dns', title: 'nav.dns.title' },
+  { to: '/dns-compare', label: 'nav.dnsCmp', title: 'nav.dnsCmp.title' },
   { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
   { to: '/query', label: 'nav.query', title: 'nav.query.title' },
   { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
