@@ -12,6 +12,7 @@ const NAV: Array<{ to: string; label: Key; title: Key }> = [
   { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
   { to: '/query', label: 'nav.query', title: 'nav.query.title' },
   { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
+  { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
 ]
 
 function LanguageSelect() {

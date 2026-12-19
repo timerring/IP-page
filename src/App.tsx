@@ -11,6 +11,7 @@ const DnsExit = lazy(() => import('./pages/DnsExit'))
 const Stun = lazy(() => import('./pages/Stun'))
 const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
+const Whois = lazy(() => import('./pages/Whois'))
 
 function NotFound() {
   const { t } = useI18n()
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="stun" element={<Stun />} />
             <Route path="query" element={<Query />} />
             <Route path="ip-calc" element={<IpCalc />} />
+            <Route path="whois" element={<Whois />} />
             <Route path="*" element={<NotFound />} />
           </Route>
       </Routes>
