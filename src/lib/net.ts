@@ -80,8 +80,40 @@ export function parseTrace(text: string): Record<string, string> {
   return out
 }
 
+/** 请求被浏览器的广告/隐私拦截插件拦下 */
+export class BlockedError extends Error {
+  constructor() {
+    super('ERR_BLOCKED_BY_CLIENT')
+  }
+}
+
+/** 插件拦截的请求几毫秒内就失败；页面并发多时计时不准，所以失败后单独再测一次 */
+async function blockedByClient(url: string): Promise<boolean> {
+  const t0 = performance.now()
+  try {
+    await fetch(url, { mode: 'no-cors', cache: 'no-store' })
+    return false
+  } catch {
+    return performance.now() - t0 < 50
+  }
+}
+
+/** 同 fetchWithTimeout，但能识别出被插件拦截的情况并抛出 BlockedError */
+export async function fetchDetectBlocked(url: string, init: RequestInit & { timeout?: number } = {}): Promise<Response> {
+  try {
+    return await fetchWithTimeout(url, init)
+  } catch (e) {
+    if (e instanceof TypeError && (await blockedByClient(url))) throw new BlockedError()
+    throw e
+  }
+}
+
 export async function cfTrace(host: string, timeout = 8000): Promise<Record<string, string>> {
-  const text = await fetchText(`https://${host}/cdn-cgi/trace`, { timeout })
+  const res = await fetchDetectBlocked(`https://${host}/cdn-cgi/trace`, { timeout })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const text = await res.text()
+  // 部分拦截插件不是直接拒绝，而是把 trace 替换成空响应
+  if (!text.trim()) throw new BlockedError()
   const t = parseTrace(text)
   if (!t.ip) throw new Error('无效的 trace 响应')
   return t
@@ -89,9 +121,9 @@ export async function cfTrace(host: string, timeout = 8000): Promise<Record<stri
 
 /** 计时一次请求（no-cors，不读响应），返回毫秒 */
 export async function timeRequest(url: string, timeout = 5000): Promise<number> {
-  const u = url + (url.includes('?') ? '&' : '?') + '_=' + randomString(8)
+  // 不追加随机参数（会触发广告拦截规则），防缓存由 cache: 'no-store' 负责
   const t0 = performance.now()
-  await fetchWithTimeout(u, { mode: 'no-cors', timeout, referrerPolicy: 'no-referrer' })
+  await fetchWithTimeout(url, { mode: 'no-cors', timeout, referrerPolicy: 'no-referrer' })
   return Math.round(performance.now() - t0)
 }
 

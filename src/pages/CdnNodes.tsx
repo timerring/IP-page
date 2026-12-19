@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Card, ErrorText, PageHeader, Skeleton, Tag, type TagKind } from '../components/ui'
-import { cfTrace, fetchWithTimeout, pool, randomString } from '../lib/net'
+import { BlockedError, cfTrace, fetchDetectBlocked, pool } from '../lib/net'
 
 interface Cdn {
   name: string
@@ -8,11 +8,15 @@ interface Cdn {
   run: () => Promise<string>
 }
 
-/** 请求测试资源并从响应头中解析出节点信息 */
+/**
+ * 请求测试资源并从响应头中解析出节点信息。
+ * 注意不要给 URL 加随机查询参数：常见的广告/隐私拦截规则会拦截带参数的 500b-bench.jpg。
+ * 防缓存由 fetchWithTimeout 的 cache: 'no-store' 负责。
+ */
 const viaHeaders =
   (url: string, parse: (h: Headers) => string | null | undefined, method: 'GET' | 'HEAD' = 'GET') =>
   async () => {
-    const res = await fetchWithTimeout(`${url}${url.includes('?') ? '&' : '?'}_=${randomString(8)}`, { method, timeout: 8000 })
+    const res = await fetchDetectBlocked(url, { method, timeout: 8000 })
     const v = parse(res.headers)
     if (!v) throw new Error('未能解析节点信息')
     return v
@@ -28,9 +32,19 @@ const lastPop = (servedBy: string | null) =>
 const byteVia = (h: Headers) => h.get('via')?.replace(/^cache\d*\./, '') ?? h.get('x-tt-trace-host')
 
 const CDNS: Cdn[] = [
-  { name: 'Cloudflare', kind: 'international', run: async () => (await cfTrace('www.cloudflare.com')).colo },
+  {
+    name: 'Cloudflare',
+    kind: 'international',
+    // 本站就部署在 Cloudflare Pages 上，同源 trace 不会被浏览器插件拦截；本地开发时回退到公共地址
+    run: async () => (await cfTrace(location.host).catch(() => cfTrace('www.cloudflare.com'))).colo,
+  },
   { name: 'Cloudflare 中国网络', kind: 'domestic', run: async () => (await cfTrace('perfops.cloudflareperf.com')).colo },
-  { name: 'Fastly', kind: 'international', run: viaHeaders('https://any.pops.fastly-analytics.com/', (h) => lastPop(h.get('x-served-by'))) },
+  {
+    name: 'Fastly',
+    kind: 'international',
+    // fastly.jsdelivr.net 只走 Fastly；x-served-by 最后一段是离访客最近的边缘节点
+    run: viaHeaders('https://fastly.jsdelivr.net/npm/latency-test@1.0.0/generate_200', (h) => lastPop(h.get('x-served-by')?.split(',').pop() ?? null)),
+  },
   {
     name: 'jsDelivr',
     kind: 'international',
@@ -42,22 +56,12 @@ const CDNS: Cdn[] = [
     }),
   },
   { name: 'AWS CloudFront', kind: 'international', run: viaHeaders('https://djlzvy5xcvhxt.cloudfront.net/500b-bench.jpg', (h) => h.get('x-amz-cf-pop')) },
-  {
-    name: 'GCP Anycast LB',
-    kind: 'international',
-    run: async () => {
-      const res = await fetchWithTimeout('https://global.gcping.com/api/ping', { timeout: 8000 })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      return (await res.text()).trim()
-    },
-  },
   { name: 'Akamai', kind: 'international', run: viaHeaders('https://akamai-cdn.perfops.io/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
   { name: 'Akamai 音视频', kind: 'international', run: viaHeaders('https://perfopsrum.akamaized.net/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
   { name: 'Akamai Edge IP Binding', kind: 'international', run: viaHeaders('https://perfopsrum-eip.akamaized.net/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
   { name: 'Bunny Standard', kind: 'international', run: viaHeaders('https://test.b-cdn.net/', (h) => h.get('server')?.replace(/^BunnyCDN[A-Z]*-/i, '')) },
   { name: 'Bunny Volume', kind: 'international', run: viaHeaders('https://testvideo.b-cdn.net/', (h) => h.get('server')?.replace(/^BunnyCDN[A-Z]*-/i, '')) },
   { name: 'CDN77', kind: 'international', run: viaHeaders('https://1596384882.rsc.cdn77.org/500b-bench.jpg', (h) => h.get('x-77-pop')) },
-  { name: 'Tencent EdgeOne Static', kind: 'international', run: viaHeaders('https://eo-static-perfops2.qcloudcdn.com/500b-bench.jpg', (h) => h.get('eo-pop')) },
   { name: 'Virtuozzo (CDN.net)', kind: 'international', run: viaHeaders('https://perfops.r.worldssl.net/500b-bench.jpg', (h) => h.get('x-edge-location')) },
   { name: 'OVH CDN', kind: 'international', run: viaHeaders('https://ovh-cdn.perfops.io/500b-bench.jpg', (h) => h.get('x-cdn-pop')) },
   { name: 'CacheFly', kind: 'international', run: viaHeaders('https://cdnperf.cachefly.net/500b-bench.jpg', (h) => h.get('x-cf1')?.split(':')[4]?.replace(/^cache\w?\./, '')) },
@@ -93,7 +97,7 @@ const CDNS: Cdn[] = [
   },
 ]
 
-type State = { status: 'pending' } | { status: 'ok'; value: string } | { status: 'error'; msg: string }
+type State = { status: 'pending' } | { status: 'ok'; value: string } | { status: 'error'; msg: string; blocked: boolean }
 
 export default function CdnNodes() {
   const [states, setStates] = useState<State[]>(() => CDNS.map(() => ({ status: 'pending' })))
@@ -110,7 +114,7 @@ export default function CdnNodes() {
         try {
           s = { status: 'ok', value: await c.run() }
         } catch (e) {
-          s = { status: 'error', msg: e instanceof Error ? e.message : String(e) }
+          s = { status: 'error', msg: e instanceof Error ? e.message : String(e), blocked: e instanceof BlockedError }
         }
         if (!ctrl.signal.aborted) setStates((prev) => prev.map((x, j) => (j === i ? s : x)))
       },
@@ -132,7 +136,15 @@ export default function CdnNodes() {
                 <Tag kind={c.kind} />
               </div>
               <div className="mt-2 font-mono text-sm break-all">
-                {s.status === 'pending' ? <Skeleton w="6rem" /> : s.status === 'ok' ? s.value : <span title={s.msg}><ErrorText /></span>}
+                {s.status === 'pending' ? (
+                  <Skeleton w="6rem" />
+                ) : s.status === 'ok' ? (
+                  s.value
+                ) : s.blocked ? (
+                  <span className="font-sans text-xs text-amber-600 dark:text-amber-400" title={s.msg}>可能被浏览器广告拦截插件拦截</span>
+                ) : (
+                  <span title={s.msg}><ErrorText /></span>
+                )}
               </div>
             </Card>
           )

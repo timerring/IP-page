@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
 import { useGeo } from '../lib/hooks'
 import { joinGeo } from '../lib/ip'
-import { cfTrace, fetchWithTimeout, jsonp, pool, randomString } from '../lib/net'
+import { BlockedError, cfTrace, fetchDetectBlocked, jsonp, pool, randomString } from '../lib/net'
 
 interface Probe {
   name: string
@@ -15,9 +15,12 @@ const trace = (host: string) => async () => {
   return { ip: t.ip }
 }
 
-/** 读取响应头中的客户端 IP（需要对方开放 Access-Control-Expose-Headers） */
+/**
+ * 读取响应头中的客户端 IP（需要对方开放 Access-Control-Expose-Headers）。
+ * 不加随机查询参数，否则会被常见的广告拦截规则拦下；防缓存靠 cache: 'no-store'。
+ */
 const header = (url: string, name: string) => async () => {
-  const res = await fetchWithTimeout(`${url}?_=${randomString(8)}`, { method: 'HEAD', timeout: 8000 })
+  const res = await fetchDetectBlocked(url, { method: 'HEAD', timeout: 8000 })
   const ip = res.headers.get(name)
   if (!ip) throw new Error('无法读取响应头')
   return { ip: ip.split(',')[0].trim() }
@@ -100,7 +103,7 @@ const PROBES: Probe[] = [
   { name: '字节跳动 海外 3', tags: I, run: header('https://perfops3.byteperf.com/500b-bench.jpg', 'x-request-ip') },
 ]
 
-type RowState = { status: 'pending' } | { status: 'ok'; ip: string; geo?: string } | { status: 'error' }
+type RowState = { status: 'pending' } | { status: 'ok'; ip: string; geo?: string } | { status: 'error'; blocked: boolean }
 
 function GeoCell({ ip, given }: { ip: string; given?: string }) {
   const { data, loading, error } = useGeo(given ? null : ip)
@@ -129,8 +132,8 @@ export default function SplitTunnel() {
         try {
           const r = await p.run()
           next = { status: 'ok', ip: r.ip, geo: r.geo }
-        } catch {
-          next = { status: 'error' }
+        } catch (e) {
+          next = { status: 'error', blocked: e instanceof BlockedError }
         }
         if (!ctrl.signal.aborted) setRows((prev) => prev.map((x, j) => (j === i ? next : x)))
       },
@@ -168,7 +171,17 @@ export default function SplitTunnel() {
                 </span>
               </td>
               <td className={`${td} font-mono`}>
-                {r.status === 'pending' ? <Skeleton w="8rem" /> : r.status === 'error' ? <span className="text-gray-400">未获取到 IP 地址</span> : r.ip}
+                {r.status === 'pending' ? (
+                  <Skeleton w="8rem" />
+                ) : r.status === 'error' ? (
+                  r.blocked ? (
+                    <span className="font-sans text-xs text-amber-600 dark:text-amber-400">可能被浏览器广告拦截插件拦截</span>
+                  ) : (
+                    <span className="text-gray-400">未获取到 IP 地址</span>
+                  )
+                ) : (
+                  r.ip
+                )}
               </td>
               <td className={td}>{r.status === 'ok' ? <GeoCell ip={r.ip} given={r.geo} /> : r.status === 'pending' ? <Skeleton w="10rem" /> : null}</td>
             </tr>
