@@ -34,7 +34,7 @@ async function download(url: string[], onProgress?: (bytes: number) => void): Pr
   const chunks: Uint8Array[] = []
   for (const u of url) {
     const res = await fetch(u)
-    if (!res.ok || !res.body) throw new Error(`下载失败 HTTP ${res.status}`)
+    if (!res.ok || !res.body) throw new Error(`Download failed: HTTP ${res.status}`)
     const reader = res.body.getReader()
     for (;;) {
       const { done, value } = await reader.read()

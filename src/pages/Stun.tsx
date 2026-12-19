@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react'
 import { ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
+import { useI18n, type Label } from '../i18n'
 import { useGeo } from '../lib/hooks'
 import { isIP } from '../lib/ip'
 import { pool } from '../lib/net'
 
 interface StunServer {
   host: string
-  label: string
+  label: Label
   kind: TagKind
 }
 
 const SERVERS: StunServer[] = [
-  { host: 'stun.miwifi.com', label: '小米路由器', kind: 'domestic' },
+  { host: 'stun.miwifi.com', label: ['brand.xiaomi'], kind: 'domestic' },
   { host: '39.107.142.158', label: 'Bilibili', kind: 'domestic' },
-  { host: 'stun.qq.com', label: 'Tencent', kind: 'domestic' },
-  { host: 'stun.douyucdn.cn', label: '斗鱼直播', kind: 'domestic' },
-  { host: 'stun1.douyucdn.cn', label: '斗鱼直播', kind: 'domestic' },
-  { host: 'stun.hitv.com', label: '芒果 TV', kind: 'domestic' },
+  { host: 'stun.qq.com', label: ['brand.tencent'], kind: 'domestic' },
+  { host: 'stun.douyucdn.cn', label: ['brand.douyu'], kind: 'domestic' },
+  { host: 'stun1.douyucdn.cn', label: ['brand.douyu'], kind: 'domestic' },
+  { host: 'stun.hitv.com', label: ['brand.mgtv'], kind: 'domestic' },
   { host: 'stun.l.google.com:19302', label: 'Google', kind: 'international' },
   { host: 'stun1.l.google.com:19302', label: 'Google', kind: 'international' },
   { host: 'stun2.l.google.com:19302', label: 'Google', kind: 'international' },
@@ -73,6 +74,7 @@ function GeoCell({ ip }: { ip: string }) {
 }
 
 export default function Stun() {
+  const { t, label } = useI18n()
   const [states, setStates] = useState<State[]>(() => SERVERS.map(() => ({ status: 'pending' })))
   const supported = typeof RTCPeerConnection !== 'undefined'
 
@@ -99,21 +101,19 @@ export default function Stun() {
 
   return (
     <>
-      <PageHeader title="WebRTC (UDP) IP 查询">
-        WebRTC 默认使用 UDP 协议。通过一系列 STUN 服务器，可以检测你在发送 UDP 流量时所使用的 IP 地址——如果它与网页访问的出口不同，说明代理没有接管 UDP 流量
-      </PageHeader>
-      {!supported && <p className="mb-3 text-sm text-red-500">你的浏览器不支持或已禁用 WebRTC。</p>}
-      <Table head={[{ label: 'STUN Server', minW: 240 }, { label: '', minW: 140 }, { label: 'IP', minW: 160 }, { label: 'Geolocation', minW: 280 }]}>
+      <PageHeader title={t('nav.stun.title')}>{t('stun.desc')}</PageHeader>
+      {!supported && <p className="mb-3 text-sm text-red-500">{t('stun.unsupported')}</p>}
+      <Table head={[{ label: t('col.stunServer'), minW: 240 }, { label: '', minW: 140 }, { label: t('col.ip'), minW: 160 }, { label: t('col.geo'), minW: 280 }]}>
         {SERVERS.map((s, i) => {
           const st = states[i]
           return (
             <tr key={s.host} className="hover:bg-gray-50">
               <td className={`${td} font-mono text-xs`}>{s.host}</td>
               <td className={td}>
-                <span className="inline-flex items-center gap-2"><Tag kind={s.kind} /><span>{s.label}</span></span>
+                <span className="inline-flex items-center gap-2"><Tag kind={s.kind} /><span>{label(s.label)}</span></span>
               </td>
               <td className={`${td} font-mono`}>
-                {st.status === 'pending' ? <Skeleton w="8rem" /> : st.status === 'error' ? <span className="text-gray-400">未获取到</span> : st.ips.map((ip) => <div key={ip}>{ip}</div>)}
+                {st.status === 'pending' ? <Skeleton w="8rem" /> : st.status === 'error' ? <span className="text-gray-400">{t('stun.none')}</span> : st.ips.map((ip) => <div key={ip}>{ip}</div>)}
               </td>
               <td className={td}>
                 {st.status === 'ok' ? st.ips.map((ip) => <div key={ip}><GeoCell ip={ip} /></div>) : st.status === 'pending' ? <Skeleton w="10rem" /> : null}

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td } from '../components/ui'
+import { useI18n, type Key, type Locale } from '../i18n'
 import { useGeo } from '../lib/hooks'
 import { isIPv4, joinGeo } from '../lib/ip'
 import { fetchJson, jsonp, randomString, sleep } from '../lib/net'
@@ -55,13 +56,20 @@ function netease(): Promise<{ dns: string; geo: string } | null> {
   })
 }
 
-function runAll(add: Add, signal: AbortSignal) {
+/** ip-api.com response languages; unsupported locales fall back to English */
+const IP_API_LANG: Partial<Record<Locale, string>> = { 'zh-CN': 'zh-CN', 'zh-TW': 'zh-CN', ja: 'ja', es: 'es', fr: 'fr', de: 'de', pt: 'pt-BR', ru: 'ru' }
+
+/** Providers whose display name is translated are stored by their message key */
+const NETEASE: Key = 'brand.netease'
+const ALIBABA: Key = 'brand.alibaba'
+
+function runAll(add: Add, signal: AbortSignal, locale: Locale) {
   const alive = () => !signal.aborted
   // 国内：网易
   ;(async () => {
     for (let i = 0; i < 6 && alive(); i++) {
       const r = await netease()
-      if (r && alive()) add(r.dns, '网易', true, { geo: r.geo || undefined })
+      if (r && alive()) add(r.dns, NETEASE, true, { geo: r.geo || undefined })
     }
   })()
   // 国内：阿里巴巴
@@ -71,14 +79,14 @@ function runAll(add: Add, signal: AbortSignal) {
         jsonp<{ content: { ldns: string; dnsCountry?: string } }>((cb) => `https://${Date.now()}-${randomString(16)}.dns-detect.alicdn.com/api/detect/DescribeDNSLookup?cb=${cb}`),
       )
       const ip = r?.content?.ldns
-      if (ip && ip !== '0.0.0.0' && alive()) add(ip, '阿里巴巴', true)
+      if (ip && ip !== '0.0.0.0' && alive()) add(ip, ALIBABA, true)
       await sleep(800)
     }
   })()
   // 国际：ip-api EDNS
   ;(async () => {
     for (let i = 0; i < 4 && alive(); i++) {
-      const r = await safe(fetchJson<{ dns?: { ip: string; geo?: string } }>(`https://${randomString(32)}.edns.ip-api.com/json?lang=zh-CN`))
+      const r = await safe(fetchJson<{ dns?: { ip: string; geo?: string } }>(`https://${randomString(32)}.edns.ip-api.com/json?lang=${IP_API_LANG[locale] ?? 'en'}`))
       if (r?.dns?.ip && alive()) add(r.dns.ip, 'ip-api', false, { geo: r.dns.geo })
       await sleep(100)
     }
@@ -133,7 +141,10 @@ function GeoCell({ rec }: { rec: Rec }) {
 }
 
 export default function DnsExit() {
+  const { t, rich, locale } = useI18n()
   const [recs, setRecs] = useState<Record<string, Rec>>({})
+  // detection runs once on mount; a later language switch does not restart it
+  const localeRef = useRef(locale)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -153,7 +164,7 @@ export default function DnsExit() {
           },
         }
       })
-    runAll(add, ctrl.signal)
+    runAll(add, ctrl.signal, localeRef.current)
     return () => ctrl.abort()
   }, [])
 
@@ -165,17 +176,16 @@ export default function DnsExit() {
 
   return (
     <>
-      <PageHeader title="DNS 出口查询">
-        查看你所使用的递归 DNS（Local DNS）的出口 IP，用以判断你的网络环境是否会被 CDN 正确调度、是否存在 DNS 泄漏。查看 CDN 具体命中节点，请使用「
-        <Link className="underline" to="/cdn-node-lookup">CDN 命中节点</Link>」工具
+      <PageHeader title={t('nav.dns.title')}>
+        {rich('dns.desc', { link: <Link className="underline" to="/cdn-node-lookup">{t('nav.cdn')}</Link> })}
       </PageHeader>
-      <Table head={[{ label: 'DNS 出口 IP', minW: 200 }, { label: 'Geolocation', minW: 260 }, { label: '类型' }, { label: '检测来源', minW: 160 }]}>
+      <Table head={[{ label: t('dns.colIp'), minW: 200 }, { label: t('col.geo'), minW: 260 }, { label: t('dns.colType') }, { label: t('dns.colSource'), minW: 160 }]}>
         {list.map((r) => (
           <tr key={r.ip} className="hover:bg-gray-50">
             <td className={`${td} font-mono`}>{r.ip}</td>
             <td className={td}><GeoCell rec={r} /></td>
             <td className={td}><Tag kind={r.domestic ? 'domestic' : 'international'} /></td>
-            <td className={`${td} text-xs text-gray-500`}>{[...r.providers].join('、')}</td>
+            <td className={`${td} text-xs text-gray-500`}>{[...r.providers].map((p) => (p.startsWith('brand.') ? t(p as Key) : p)).join(t('common.listSep'))}</td>
           </tr>
         ))}
         {list.length < 2 &&
@@ -189,7 +199,7 @@ export default function DnsExit() {
           ))}
       </Table>
       <p className="mt-3 text-xs leading-relaxed text-gray-500">
-        原理：浏览器请求一个随机子域名，检测服务的权威 DNS 会记录下前来查询的递归 DNS 服务器的 IP。国内结果通常应为运营商或国内公共 DNS；如果开启代理后国际网站的 DNS 出口仍是国内运营商，可能存在 DNS 泄漏。
+        {t('dns.note')}
       </p>
     </>
   )

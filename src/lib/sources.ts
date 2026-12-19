@@ -11,7 +11,7 @@ export async function fromIp138(signal?: AbortSignal): Promise<SourceResult> {
   const html = await fetchText(`https://${new Date().getFullYear()}.ip138.com/`, { signal })
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const ip = doc.querySelector('a[href*="iplookup"]')?.textContent?.trim() || html.match(/(\d{1,3}(?:\.\d{1,3}){3})/)?.[1]
-  if (!ip) throw new Error('解析失败')
+  if (!ip) throw new Error('Parse error')
   const geo = [...doc.querySelectorAll('span')].map((s) => s.textContent || '').find((t) => t.includes('来自'))
   return { ip, geo: (geo || '').replace(/^.*来自[:：]/, '').trim() }
 }
@@ -19,7 +19,7 @@ export async function fromIp138(signal?: AbortSignal): Promise<SourceResult> {
 export async function fromIpCn(signal?: AbortSignal): Promise<SourceResult> {
   const text = await fetchText('https://my.ip.cn/', { signal })
   const m = text.match(/ip[:：]\s*([0-9a-fA-F:.]+)\s*归属地[:：]\s*(.*)/)
-  if (!m) throw new Error('解析失败')
+  if (!m) throw new Error('Parse error')
   return { ip: m[1], geo: m[2].trim() }
 }
 

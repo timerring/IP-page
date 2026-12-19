@@ -37,16 +37,6 @@ export function flagEmoji(cc?: string | null): string {
   return String.fromCodePoint(...[...up].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
 }
 
-/** 国家/地区代码 → 中文名称 */
-export const regionName = (() => {
-  try {
-    const dn = new Intl.DisplayNames(['zh-Hans'], { type: 'region' })
-    return (cc: string) => dn.of(cc.toUpperCase()) ?? cc
-  } catch {
-    return (cc: string) => cc
-  }
-})()
-
 export function joinGeo(...parts: Array<string | number | null | undefined>): string {
   const seen = new Set<string>()
   const out: string[] = []

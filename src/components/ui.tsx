@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useI18n, type Label } from '../i18n'
 import { flagEmoji } from '../lib/ip'
 
 export function cx(...c: Array<string | false | null | undefined>) {
@@ -29,9 +30,9 @@ export function Card({ className, children }: { className?: string; children: Re
 
 export type TagKind = 'domestic' | 'international' | 'ai' | 'nsfw' | 'crypto' | 'static' | 'v4' | 'v6'
 
-const TAGS: Record<TagKind, { label: string; cls: string }> = {
-  domestic: { label: '国内', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
-  international: { label: '国际', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+const TAGS: Record<TagKind, { label: Label; cls: string }> = {
+  domestic: { label: ['tag.domestic'], cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
+  international: { label: ['tag.international'], cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
   ai: { label: 'AI', cls: 'bg-violet-50 text-violet-700 ring-violet-200' },
   nsfw: { label: 'NSFW', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
   crypto: { label: 'Crypto', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
@@ -41,10 +42,11 @@ const TAGS: Record<TagKind, { label: string; cls: string }> = {
 }
 
 export function Tag({ kind }: { kind: TagKind }) {
+  const { label } = useI18n()
   const t = TAGS[kind]
   return (
     <span className={cx('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium ring-1 ring-inset', t.cls)}>
-      {t.label}
+      {label(t.label)}
     </span>
   )
 }
@@ -63,12 +65,13 @@ export function Flag({ cc, className }: { cc?: string | null; className?: string
 }
 
 export function CopyButton({ text, className }: { text: string; className?: string }) {
+  const { t } = useI18n()
   const [ok, setOk] = useState(false)
   return (
     <button
       type="button"
-      aria-label="复制到剪贴板"
-      title="复制"
+      aria-label={t('common.copyAria')}
+      title={t('common.copy')}
       className={cx('rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700', className)}
       onClick={async () => {
         try {
@@ -114,8 +117,19 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-export function ErrorText({ children = '获取失败' }: { children?: ReactNode }) {
-  return <span className="text-red-500">{children}</span>
+export function ErrorText({ children }: { children?: ReactNode }) {
+  const { t } = useI18n()
+  return <span className="text-red-500">{children ?? t('common.failed')}</span>
+}
+
+/** Amber hint shown when a request was most likely blocked by an ad-blocking extension */
+export function BlockedHint({ title }: { title?: string }) {
+  const { t } = useI18n()
+  return (
+    <span className="font-sans text-xs text-amber-600" title={title}>
+      {t('common.blocked')}
+    </span>
+  )
 }
 
 /** 表格外壳：横向可滚动 */
