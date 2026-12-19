@@ -15,6 +15,7 @@ const NAV: Array<{ to: string; label: Key; title: Key }> = [
   { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
   { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
   { to: '/adblock-test', label: 'nav.adblock', title: 'nav.adblock.title' },
+  { to: '/fingerprint', label: 'nav.fp', title: 'nav.fp.title' },
 ]
 
 function LanguageSelect() {
