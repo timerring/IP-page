@@ -88,7 +88,7 @@ export class BlockedError extends Error {
 }
 
 /** 插件拦截的请求几毫秒内就失败；页面并发多时计时不准，所以失败后单独再测一次 */
-async function blockedByClient(url: string): Promise<boolean> {
+export async function blockedByClient(url: string): Promise<boolean> {
   const t0 = performance.now()
   try {
     await fetch(url, { mode: 'no-cors', cache: 'no-store' })
