@@ -73,6 +73,9 @@ export interface IpSbSelf {
   organization?: string
   asn?: number
   asn_organization?: string
+  timezone?: string
+  latitude?: number
+  longitude?: number
 }
 
 export function fromIpSbFamily(family: 4 | 6, signal?: AbortSignal) {

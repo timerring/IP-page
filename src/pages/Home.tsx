@@ -5,6 +5,7 @@ import { useI18n, type Label } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
 import { joinGeo, maskIP } from '../lib/ip'
 import { sleep, timeRequest } from '../lib/net'
+import { browserTimeZone, formatOffset, timeIn, tzOffsetMinutes } from '../lib/tz'
 import { fromCloudflare, fromIp138, fromIpCn, fromIpSbFamily, fromIpinfo, type SourceResult } from '../lib/sources'
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -13,6 +14,48 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <div className="text-xs text-gray-500">{label}</div>
       <div className="mt-0.5 text-sm break-all">{children}</div>
     </div>
+  )
+}
+
+/** IP time zone with its current local time and UTC offset; flags a mismatch with the browser's zone. */
+function TimeZoneValue({ tz }: { tz?: string }) {
+  const { t, locale } = useI18n()
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15000)
+    return () => clearInterval(id)
+  }, [])
+  if (!tz) return <>—</>
+  const off = tzOffsetMinutes(tz, now)
+  const time = timeIn(tz, locale, now)
+  const local = browserTimeZone()
+  const mismatch = off != null && off !== -now.getTimezoneOffset()
+  return (
+    <>
+      <span>{tz}</span>
+      {time && <span className="text-gray-500"> · {time}{off != null && ` (${formatOffset(off)})`}</span>}
+      {mismatch && (
+        <span className="mt-0.5 block text-xs break-normal text-amber-600">
+          {t('home.tzMismatch', { tz: local ? `${local}, ${formatOffset(-now.getTimezoneOffset())}` : formatOffset(-now.getTimezoneOffset()) })}
+        </span>
+      )}
+    </>
+  )
+}
+
+function CoordsValue({ lat, lon }: { lat?: number; lon?: number }) {
+  const { t } = useI18n()
+  if (lat == null || lon == null) return <>—</>
+  return (
+    <a
+      className="font-mono underline decoration-gray-300 underline-offset-2 hover:decoration-gray-500"
+      href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=10/${lat}/${lon}`}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={t('home.openMap')}
+    >
+      {lat.toFixed(4)}, {lon.toFixed(4)}
+    </a>
   )
 }
 
@@ -46,6 +89,10 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
         <Field label={t('home.location')}>{data ? <><Flag cc={data.country_code} />{joinGeo(data.country, data.region !== data.city ? data.region : '', data.city) || '—'}</> : <Skeleton w="7rem" />}</Field>
         <Field label="ISP">{data ? data.isp || data.organization || '—' : <Skeleton w="10rem" />}</Field>
         <Field label="ASN">{data ? (data.asn ? `AS${data.asn} ${data.asn_organization ?? ''}` : '—') : <Skeleton w="12rem" />}</Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label={t('home.timezone')}>{data ? <TimeZoneValue tz={data.timezone} /> : <Skeleton w="9rem" />}</Field>
+          <Field label={t('home.coords')}>{data ? <CoordsValue lat={data.latitude} lon={data.longitude} /> : <Skeleton w="8rem" />}</Field>
+        </div>
       </div>
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-gray-600">
