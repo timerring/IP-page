@@ -11,6 +11,7 @@ const NAV: Array<{ to: string; label: Key; title: Key }> = [
   { to: '/dns-exit-lookup', label: 'nav.dns', title: 'nav.dns.title' },
   { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
   { to: '/query', label: 'nav.query', title: 'nav.query.title' },
+  { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
 ]
 
 function LanguageSelect() {
