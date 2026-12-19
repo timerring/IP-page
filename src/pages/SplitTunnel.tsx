@@ -149,9 +149,9 @@ export default function SplitTunnel() {
       <PageHeader title="网站分流测试">
         当使用了 Split Tunnel VPN 或四层分流代理软件时，这个工具可以查看你在访问不同网站时所使用的出口 IP 地址，用于测试分流规则
       </PageHeader>
-      <div className="mb-3 flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
+      <div className="mb-3 flex items-center justify-between text-sm text-gray-500">
         <span>共发现 {ips.size} 个出口 IP</span>
-        <select value={show} onChange={(e) => setShow(e.target.value as 'all' | 'ok')} className="rounded-md border border-gray-200 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900">
+        <select value={show} onChange={(e) => setShow(e.target.value as 'all' | 'ok')} className="rounded-md border border-gray-200 bg-white px-2 py-1 text-sm">
           <option value="all">显示全部</option>
           <option value="ok">仅显示成功的</option>
         </select>
@@ -161,7 +161,7 @@ export default function SplitTunnel() {
           const r = rows[i]
           if (show === 'ok' && r.status !== 'ok') return null
           return (
-            <tr key={p.name} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+            <tr key={p.name} className="hover:bg-gray-50">
               <td className={td}>
                 <span className="mr-2 font-medium">{p.name}</span>
                 <span className="inline-flex gap-1 align-middle">
@@ -175,7 +175,7 @@ export default function SplitTunnel() {
                   <Skeleton w="8rem" />
                 ) : r.status === 'error' ? (
                   r.blocked ? (
-                    <span className="font-sans text-xs text-amber-600 dark:text-amber-400">可能被浏览器广告拦截插件拦截</span>
+                    <span className="font-sans text-xs text-amber-600">可能被浏览器广告拦截插件拦截</span>
                   ) : (
                     <span className="text-gray-400">未获取到 IP 地址</span>
                   )

@@ -141,7 +141,7 @@ export default function CdnNodes() {
                 ) : s.status === 'ok' ? (
                   s.value
                 ) : s.blocked ? (
-                  <span className="font-sans text-xs text-amber-600 dark:text-amber-400" title={s.msg}>可能被浏览器广告拦截插件拦截</span>
+                  <span className="font-sans text-xs text-amber-600" title={s.msg}>可能被浏览器广告拦截插件拦截</span>
                 ) : (
                   <span title={s.msg}><ErrorText /></span>
                 )}
@@ -151,7 +151,7 @@ export default function CdnNodes() {
         })}
       </div>
       <div className="mt-4 text-right">
-        <button type="button" onClick={() => setRound((r) => r + 1)} className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white">
+        <button type="button" onClick={() => setRound((r) => r + 1)} className="text-xs text-gray-500 hover:text-gray-900">
           重新检测
         </button>
       </div>

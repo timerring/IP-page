@@ -107,7 +107,7 @@ export default function Stun() {
         {SERVERS.map((s, i) => {
           const st = states[i]
           return (
-            <tr key={s.host} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+            <tr key={s.host} className="hover:bg-gray-50">
               <td className={`${td} font-mono text-xs`}>{s.host}</td>
               <td className={td}>
                 <span className="inline-flex items-center gap-2"><Tag kind={s.kind} /><span>{s.label}</span></span>

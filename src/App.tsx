@@ -13,9 +13,9 @@ const Query = lazy(() => import('./pages/Query'))
 function NotFound() {
   return (
     <div className="py-20 text-center">
-      <div className="text-6xl font-bold text-gray-300 dark:text-gray-700">404</div>
+      <div className="text-6xl font-bold text-gray-300">404</div>
       <p className="mt-4 text-gray-500">页面不存在或已被移动。</p>
-      <Link to="/" className="mt-6 inline-block rounded-lg border border-gray-200 px-4 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
+      <Link to="/" className="mt-6 inline-block rounded-lg border border-gray-200 px-4 py-2 text-sm hover:bg-gray-50">
         返回本机 IP 查询
       </Link>
     </div>

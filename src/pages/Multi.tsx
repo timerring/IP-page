@@ -56,24 +56,24 @@ function IpGroup({ f, open, onToggle }: { f: Found; open: boolean; onToggle: () 
       <button type="button" onClick={onToggle} className="flex w-full items-start gap-3 p-4 text-left">
         <div className="min-w-0 flex-1">
           <div className="font-mono text-sm font-semibold break-all">{f.ip}</div>
-          <div className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+          <div className="mt-1 text-sm text-gray-600">
             {loading ? <Skeleton w="10rem" /> : error || !data ? <ErrorText /> : <><Flag cc={data.countryCode} />{data.geoString}</>}
           </div>
-          <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-1 text-xs text-gray-500">
             {f.count} 个探针 · {preview}
           </div>
           {f.count === 1 && (
-            <div className="mt-1 text-xs text-amber-600 dark:text-amber-400">仅 1 个探针报告此 IP，可能是该测速服务器自身网络异常，并非你的出口</div>
+            <div className="mt-1 text-xs text-amber-600">仅 1 个探针报告此 IP，可能是该测速服务器自身网络异常，并非你的出口</div>
           )}
         </div>
         <svg viewBox="0 0 24 24" className={cx('mt-1 size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
       </button>
       {open && (
-        <div className="grid gap-x-6 gap-y-3 border-t border-gray-100 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3 dark:border-gray-800">
+        <div className="grid gap-x-6 gap-y-3 border-t border-gray-100 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {[...f.byCountry.entries()].map(([cc, names]) => (
             <div key={cc}>
               <div className="font-medium"><Flag cc={cc} />{regionName(cc)}</div>
-              <ul className="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+              <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
                 {names.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
@@ -161,14 +161,14 @@ export default function Multi() {
           <div className="flex items-center gap-2">
             <label className="text-xs text-gray-500">
               并发
-              <select value={concurrency} onChange={(e) => setConcurrency(Number(e.target.value))} disabled={running} className="ml-1 rounded border border-gray-200 bg-white px-1 py-0.5 dark:border-gray-700 dark:bg-gray-900">
+              <select value={concurrency} onChange={(e) => setConcurrency(Number(e.target.value))} disabled={running} className="ml-1 rounded border border-gray-200 bg-white px-1 py-0.5">
                 {[4, 8, 12, 24, 48].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
             </label>
             {running ? (
-              <button type="button" className="rounded-md border border-gray-200 px-3 py-1 text-xs hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800" onClick={() => { ctrlRef.current?.abort(); setRunning(false) }}>
+              <button type="button" className="rounded-md border border-gray-200 px-3 py-1 text-xs hover:bg-gray-50" onClick={() => { ctrlRef.current?.abort(); setRunning(false) }}>
                 停止
               </button>
             ) : (
@@ -178,7 +178,7 @@ export default function Multi() {
             )}
           </div>
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-100">
           <div className="h-full bg-blue-600 transition-[width]" style={{ width: total ? `${(doneCount / total) * 100}%` : 0 }} />
         </div>
         {running && <p className="mt-2 text-xs text-gray-500">正在检测中，可能会花费一些时间…</p>}
