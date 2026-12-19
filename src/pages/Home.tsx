@@ -92,7 +92,9 @@ const PING_TARGETS: Array<{ name: string; kind: TagKind; url: string; icon: stri
   { name: '淘宝', kind: 'domestic', url: 'https://img.alicdn.com/imgextra/i2/O1CN01qnQCrN1VkzAWiU4Hs_!!6000000002692-2-tps-33-33.png', icon: '#ff5000' },
   { name: 'GitHub', kind: 'international', url: 'https://github.github.io/janky/images/bg_hr.png', icon: '#24292f' },
   { name: 'jsDelivr', kind: 'international', url: 'https://cdn.jsdelivr.net/npm/latency-test@1.0.0/generate_200', icon: '#e84d3d' },
-  { name: 'Cloudflare', kind: 'international', url: 'https://www.cloudflare.com/cdn-cgi/trace', icon: '#f38020' },
+  // 本站部署在 Cloudflare 上，测同源 trace 即为到 Cloudflare 边缘的延迟；
+  // 不用 www.cloudflare.com，因为部分拦截插件会把它替换成本地空响应，测出 1ms 的假数据
+  { name: 'Cloudflare', kind: 'international', url: '/cdn-cgi/trace', icon: '#f38020' },
   { name: 'YouTube', kind: 'international', url: 'https://yt3.ggpht.com/favicon.ico', icon: '#ff0000' },
 ]
 const PING_ROUNDS = 12
