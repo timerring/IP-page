@@ -141,7 +141,7 @@ function Cells({ row }: { row?: Row }) {
           {row ? (
             <>
               {i === 0 && <Flag cc={row.cc} />}
-              {row[k] || <span className="text-gray-300 dark:text-gray-600">—</span>}
+              {row[k] || <span className="text-gray-300">—</span>}
             </>
           ) : (
             <Skeleton w="4rem" />
@@ -155,7 +155,7 @@ function Cells({ row }: { row?: Row }) {
 function OnlineRow({ p, ip }: { p: Provider; ip: string }) {
   const { data, error, loading } = useAsync(() => p.run(ip), [ip])
   return (
-    <tr className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+    <tr className="hover:bg-gray-50">
       <td className={`${td} font-medium`} title={p.note}>{p.name}</td>
       {loading ? <Cells /> : error ? <td colSpan={COLS.length} className={td}><ErrorText>{`获取失败：${error.message}`}</ErrorText></td> : <Cells row={data} />}
     </tr>
@@ -183,7 +183,7 @@ function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & 
     [ip, enabled, family],
   )
   return (
-    <tr className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+    <tr className="hover:bg-gray-50">
       <td className={`${td} font-medium`}>{name}</td>
       {!enabled ? (
         <td colSpan={COLS.length} className={`${td} text-xs text-gray-400`}>离线库需下载 {size}，点击上方「加载离线库」后在浏览器本地查询</td>
@@ -222,10 +222,10 @@ export default function Query() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="请输入 IP 地址（例如 8.8.8.8）"
-            className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-900"
+            className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-blue-500"
           />
           <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500">Query</button>
-          <button type="button" disabled={!valid || offline} onClick={() => setOffline(true)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800">
+          <button type="button" disabled={!valid || offline} onClick={() => setOffline(true)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">
             加载离线库
           </button>
         </form>
@@ -236,14 +236,14 @@ export default function Query() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-left dark:border-gray-800 dark:bg-gray-900/60">
+              <tr className="border-b border-gray-200 bg-gray-50 text-left">
                 <th className="px-4 py-2.5 font-semibold" style={{ minWidth: 190 }}>Provider</th>
                 {COLS.map(([k, l]) => (
                   <th key={k} className="px-4 py-2.5 font-semibold whitespace-nowrap">{l}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-gray-100">
               {valid ? (
                 <>
                   {ONLINE.map((p) => <OnlineRow key={`${p.name}-${ip}`} p={p} ip={ip} />)}

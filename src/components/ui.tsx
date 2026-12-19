@@ -9,7 +9,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   return (
     <header className="mb-6">
       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-      {children && <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">{children}</p>}
+      {children && <p className="mt-2 text-sm leading-relaxed text-gray-500">{children}</p>}
     </header>
   )
 }
@@ -18,7 +18,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cx(
-        'rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900',
+        'rounded-xl border border-gray-200 bg-white shadow-xs',
         className,
       )}
     >
@@ -30,14 +30,14 @@ export function Card({ className, children }: { className?: string; children: Re
 export type TagKind = 'domestic' | 'international' | 'ai' | 'nsfw' | 'crypto' | 'static' | 'v4' | 'v6'
 
 const TAGS: Record<TagKind, { label: string; cls: string }> = {
-  domestic: { label: '国内', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:ring-indigo-800' },
-  international: { label: '国际', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-800' },
-  ai: { label: 'AI', cls: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:ring-violet-800' },
-  nsfw: { label: 'NSFW', cls: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:ring-rose-800' },
-  crypto: { label: 'Crypto', cls: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-800' },
-  static: { label: 'Static', cls: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:ring-sky-800' },
-  v4: { label: 'IPv4', cls: 'bg-gray-50 text-gray-600 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700' },
-  v6: { label: 'IPv6', cls: 'bg-gray-50 text-gray-600 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700' },
+  domestic: { label: '国内', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
+  international: { label: '国际', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  ai: { label: 'AI', cls: 'bg-violet-50 text-violet-700 ring-violet-200' },
+  nsfw: { label: 'NSFW', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
+  crypto: { label: 'Crypto', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  static: { label: 'Static', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  v4: { label: 'IPv4', cls: 'bg-gray-50 text-gray-600 ring-gray-200' },
+  v6: { label: 'IPv6', cls: 'bg-gray-50 text-gray-600 ring-gray-200' },
 }
 
 export function Tag({ kind }: { kind: TagKind }) {
@@ -69,7 +69,7 @@ export function CopyButton({ text, className }: { text: string; className?: stri
       type="button"
       aria-label="复制到剪贴板"
       title="复制"
-      className={cx('rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200', className)}
+      className={cx('rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700', className)}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
@@ -100,7 +100,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
         onClick={() => onChange(!checked)}
         className={cx(
           'relative h-5 w-9 rounded-full transition-colors',
-          checked ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700',
+          checked ? 'bg-blue-600' : 'bg-gray-200',
         )}
       >
         <span
@@ -115,7 +115,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function ErrorText({ children = '获取失败' }: { children?: ReactNode }) {
-  return <span className="text-red-500 dark:text-red-400">{children}</span>
+  return <span className="text-red-500">{children}</span>
 }
 
 /** 表格外壳：横向可滚动 */
@@ -125,7 +125,7 @@ export function Table({ head, children }: { head: Array<{ label: ReactNode; minW
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left dark:border-gray-800 dark:bg-gray-900/60">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left">
               {head.map((h, i) => (
                 <th key={i} className="px-4 py-2.5 font-semibold whitespace-nowrap" style={h.minW ? { minWidth: h.minW } : undefined}>
                   {h.label}
@@ -133,7 +133,7 @@ export function Table({ head, children }: { head: Array<{ label: ReactNode; minW
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">{children}</tbody>
+          <tbody className="divide-y divide-gray-100">{children}</tbody>
         </table>
       </div>
     </Card>

@@ -171,11 +171,11 @@ export default function DnsExit() {
       </PageHeader>
       <Table head={[{ label: 'DNS 出口 IP', minW: 200 }, { label: 'Geolocation', minW: 260 }, { label: '类型' }, { label: '检测来源', minW: 160 }]}>
         {list.map((r) => (
-          <tr key={r.ip} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+          <tr key={r.ip} className="hover:bg-gray-50">
             <td className={`${td} font-mono`}>{r.ip}</td>
             <td className={td}><GeoCell rec={r} /></td>
             <td className={td}><Tag kind={r.domestic ? 'domestic' : 'international'} /></td>
-            <td className={`${td} text-xs text-gray-500 dark:text-gray-400`}>{[...r.providers].join('、')}</td>
+            <td className={`${td} text-xs text-gray-500`}>{[...r.providers].join('、')}</td>
           </tr>
         ))}
         {list.length < 2 &&
@@ -188,7 +188,7 @@ export default function DnsExit() {
             </tr>
           ))}
       </Table>
-      <p className="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+      <p className="mt-3 text-xs leading-relaxed text-gray-500">
         原理：浏览器请求一个随机子域名，检测服务的权威 DNS 会记录下前来查询的递归 DNS 服务器的 IP。国内结果通常应为运营商或国内公共 DNS；如果开启代理后国际网站的 DNS 出口仍是国内运营商，可能存在 DNS 泄漏。
       </p>
     </>

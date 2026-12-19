@@ -9,7 +9,7 @@ import { fromCloudflare, fromIp138, fromIpCn, fromIpSbFamily, fromIpinfo, type S
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
+      <div className="text-xs text-gray-500">{label}</div>
       <div className="mt-0.5 text-sm break-all">{children}</div>
     </div>
   )
@@ -30,14 +30,14 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
               <span className="inline-flex items-center gap-1 font-mono">
                 {hideIp ? maskIP(data!.ip) : data!.ip}
                 <CopyButton text={data!.ip} />
-                <Link to={`/query?ip=${encodeURIComponent(data!.ip)}`} title="查询这个 IP" aria-label="查询这个 IP" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200">
+                <Link to={`/query?ip=${encodeURIComponent(data!.ip)}`} title="查询这个 IP" aria-label="查询这个 IP" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                   <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 </Link>
               </span>
             )}
           </Field>
           <span
-            className={cx('mt-1 size-2.5 rounded-full', loading ? 'bg-gray-300 dark:bg-gray-600' : failed ? 'bg-red-500' : 'bg-emerald-500')}
+            className={cx('mt-1 size-2.5 rounded-full', loading ? 'bg-gray-300' : failed ? 'bg-red-500' : 'bg-emerald-500')}
             title={loading ? '检测中' : failed ? '不可用' : '可用'}
           />
         </div>
@@ -46,9 +46,9 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
         <Field label="ASN">{data ? (data.asn ? `AS${data.asn} ${data.asn_organization ?? ''}` : '—') : <Skeleton w="12rem" />}</Field>
       </div>
       {failed && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-gray-600">
           <span>{family === 6 ? '你的网络可能不支持 IPv6' : '无法获取 IPv4 地址'}</span>
-          <button type="button" onClick={retry} className="rounded-md border border-gray-200 bg-white px-3 py-1 font-medium hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700">
+          <button type="button" onClick={retry} className="rounded-md border border-gray-200 bg-white px-3 py-1 font-medium hover:bg-gray-50">
             Retry
           </button>
         </div>
@@ -74,10 +74,10 @@ function SourceRow({ name, kind, fn, hideIp, hidden }: (typeof SOURCES)[number] 
       </div>
       <div className="mt-1.5 space-y-0.5 text-sm">
         <div>
-          <span className="text-gray-500 dark:text-gray-400">IP: </span>
+          <span className="text-gray-500">IP: </span>
           {loading ? <Skeleton w="8rem" /> : error ? <ErrorText /> : <span className="font-mono">{hideIp || hidden ? maskIP(data!.ip) : data!.ip}</span>}
         </div>
-        <div className="text-gray-700 dark:text-gray-300">
+        <div className="text-gray-700">
           {loading ? <Skeleton w="10rem" /> : error ? null : hidden ? '已隐藏' : <><Flag cc={data!.countryCode} />{data!.geo || '—'}</>}
         </div>
       </div>
@@ -100,7 +100,7 @@ const PING_TARGETS: Array<{ name: string; kind: TagKind; url: string; icon: stri
 const PING_ROUNDS = 12
 
 function latencyColor(ms: number | null) {
-  if (ms == null) return 'bg-gray-200 dark:bg-gray-700'
+  if (ms == null) return 'bg-gray-200'
   if (ms < 0) return 'bg-red-500'
   if (ms < 200) return 'bg-emerald-500'
   if (ms < 500) return 'bg-amber-400'
@@ -170,16 +170,16 @@ export default function Home() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-5 p-5">
           <FamilyBlock family={4} hideIp={hideIp} />
-          <hr className="border-gray-100 dark:border-gray-800" />
+          <hr className="border-gray-100" />
           <FamilyBlock family={6} hideIp={hideIp} />
         </Card>
         <Card className="flex flex-col p-5">
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="divide-y divide-gray-100">
             {SOURCES.map((s) => (
               <SourceRow key={s.name} {...s} hideIp={hideIp} hidden={s.kind === 'domestic' ? hideDomestic : hideIntl} />
             ))}
           </div>
-          <p className="mt-auto pt-3 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-auto pt-3 text-xs text-gray-500">
             完整分流测试请使用「<Link className="underline" to="/split-tunnel">网站分流测试</Link>」和「<Link className="underline" to="/multi">多出口策略路由 IP 查询</Link>」
           </p>
         </Card>
@@ -187,7 +187,7 @@ export default function Home() {
 
       <Card className="mt-4 px-5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={showInfo ? '隐藏信息说明' : '显示信息说明'} className="rounded-full p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+          <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={showInfo ? '隐藏信息说明' : '显示信息说明'} className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
           </button>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -197,7 +197,7 @@ export default function Home() {
           </div>
         </div>
         {showInfo && (
-          <div className="mt-3 space-y-1 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <div className="mt-3 space-y-1 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
             <p>左侧 IPv4 / IPv6 分别通过只支持单一协议的接口检测，用于判断双栈连通性。</p>
             <p>右侧「国内」来源反映你访问国内网站时的出口，「国际」来源反映访问海外网站时的出口；两者不同通常说明启用了分流。</p>
             <p>下方连通性测试为浏览器发起的 HTTPS 请求耗时（含 DNS、TLS 握手），并非 ICMP Ping。截图分享前可打开「隐藏 IP」。</p>
@@ -211,8 +211,8 @@ export default function Home() {
             <PingCell key={t.name} {...t} round={round} />
           ))}
         </div>
-        <div className="flex justify-end border-t border-gray-100 px-4 py-2 dark:border-gray-800">
-          <button type="button" className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white" onClick={() => setRound((r) => r + 1)}>
+        <div className="flex justify-end border-t border-gray-100 px-4 py-2">
+          <button type="button" className="text-xs text-gray-500 hover:text-gray-900" onClick={() => setRound((r) => r + 1)}>
             重新测试
           </button>
         </div>
