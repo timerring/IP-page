@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Card, ErrorText, PageHeader, Skeleton, Tag, type TagKind } from '../components/ui'
+import { BlockedHint, Card, ErrorText, PageHeader, Skeleton, Tag, type TagKind } from '../components/ui'
+import { useI18n, type Label } from '../i18n'
 import { BlockedError, cfTrace, fetchDetectBlocked, pool } from '../lib/net'
 
 interface Cdn {
-  name: string
+  name: Label
   kind: TagKind
   run: () => Promise<string>
 }
@@ -18,7 +19,7 @@ const viaHeaders =
   async () => {
     const res = await fetchDetectBlocked(url, { method, timeout: 8000 })
     const v = parse(res.headers)
-    if (!v) throw new Error('未能解析节点信息')
+    if (!v) throw new Error('Unable to parse node info')
     return v
   }
 
@@ -38,7 +39,7 @@ const CDNS: Cdn[] = [
     // 本站就部署在 Cloudflare Pages 上，同源 trace 不会被浏览器插件拦截；本地开发时回退到公共地址
     run: async () => (await cfTrace(location.host).catch(() => cfTrace('www.cloudflare.com'))).colo,
   },
-  { name: 'Cloudflare 中国网络', kind: 'domestic', run: async () => (await cfTrace('perfops.cloudflareperf.com')).colo },
+  { name: ['brand.cfChina'], kind: 'domestic', run: async () => (await cfTrace('perfops.cloudflareperf.com')).colo },
   {
     name: 'Fastly',
     kind: 'international',
@@ -57,7 +58,7 @@ const CDNS: Cdn[] = [
   },
   { name: 'AWS CloudFront', kind: 'international', run: viaHeaders('https://djlzvy5xcvhxt.cloudfront.net/500b-bench.jpg', (h) => h.get('x-amz-cf-pop')) },
   { name: 'Akamai', kind: 'international', run: viaHeaders('https://akamai-cdn.perfops.io/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
-  { name: 'Akamai 音视频', kind: 'international', run: viaHeaders('https://perfopsrum.akamaized.net/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
+  { name: ['brand.akamaiMedia'], kind: 'international', run: viaHeaders('https://perfopsrum.akamaized.net/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
   { name: 'Akamai Edge IP Binding', kind: 'international', run: viaHeaders('https://perfopsrum-eip.akamaized.net/500b-bench.jpg', (h) => h.get('x-cache2')?.split('|')[3]) },
   { name: 'Bunny Standard', kind: 'international', run: viaHeaders('https://test.b-cdn.net/', (h) => h.get('server')?.replace(/^BunnyCDN[A-Z]*-/i, '')) },
   { name: 'Bunny Volume', kind: 'international', run: viaHeaders('https://testvideo.b-cdn.net/', (h) => h.get('server')?.replace(/^BunnyCDN[A-Z]*-/i, '')) },
@@ -79,16 +80,16 @@ const CDNS: Cdn[] = [
     ),
   },
   { name: 'Melbicom', kind: 'international', run: viaHeaders('https://perfops.swiftycdn.net/500b-sw-bench.jpg', (h) => h.get('x-swifty-node')) },
-  { name: '网易', kind: 'domestic', run: viaHeaders('https://necaptcha.nosdn.127.net/ab7f4275c1744aa28e0a8f3a1c58c532.png', (h) => [h.get('cdn-source'), h.get('cdn-ip')].filter(Boolean).join(', ') || h.get('via')?.split(',').pop()?.trim().split('[')[0]) },
-  { name: '字节跳动 1', kind: 'domestic', run: viaHeaders('https://perfops.byte-test.com/500b-bench.jpg', byteVia) },
-  { name: '字节跳动 2', kind: 'domestic', run: viaHeaders('https://perfops2.byte-test.com/500b-bench.jpg', byteVia) },
-  { name: '字节跳动 3', kind: 'domestic', run: viaHeaders('https://perfops3.byte-test.com/500b-bench.jpg', byteVia) },
-  { name: '字节跳动 海外 1', kind: 'international', run: viaHeaders('https://perfops1.byteperf.com/500b-bench.jpg', byteVia) },
-  { name: '字节跳动 海外 2', kind: 'international', run: viaHeaders('https://perfops2.byteperf.com/500b-bench.jpg', byteVia) },
-  { name: '字节跳动 海外 3', kind: 'international', run: viaHeaders('https://perfops3.byteperf.com/500b-bench.jpg', byteVia) },
-  { name: '网宿 QUANTIL', kind: 'domestic', run: viaHeaders('https://cdnperf-rum.quantil.com/500b-bench.jpg', (h) => h.get('x-via')?.match(/PS-([A-Z]{3})-/)?.[1] ?? h.get('x-via')?.match(/PS[a-z]{5}([A-Z]{3})/)?.[1]) },
+  { name: ['brand.netease'], kind: 'domestic', run: viaHeaders('https://necaptcha.nosdn.127.net/ab7f4275c1744aa28e0a8f3a1c58c532.png', (h) => [h.get('cdn-source'), h.get('cdn-ip')].filter(Boolean).join(', ') || h.get('via')?.split(',').pop()?.trim().split('[')[0]) },
+  { name: ['brand.bytedanceN', { n: 1 }], kind: 'domestic', run: viaHeaders('https://perfops.byte-test.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.bytedanceN', { n: 2 }], kind: 'domestic', run: viaHeaders('https://perfops2.byte-test.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.bytedanceN', { n: 3 }], kind: 'domestic', run: viaHeaders('https://perfops3.byte-test.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.bytedanceIntl', { n: 1 }], kind: 'international', run: viaHeaders('https://perfops1.byteperf.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.bytedanceIntl', { n: 2 }], kind: 'international', run: viaHeaders('https://perfops2.byteperf.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.bytedanceIntl', { n: 3 }], kind: 'international', run: viaHeaders('https://perfops3.byteperf.com/500b-bench.jpg', byteVia) },
+  { name: ['brand.wangsu'], kind: 'domestic', run: viaHeaders('https://cdnperf-rum.quantil.com/500b-bench.jpg', (h) => h.get('x-via')?.match(/PS-([A-Z]{3})-/)?.[1] ?? h.get('x-via')?.match(/PS[a-z]{5}([A-Z]{3})/)?.[1]) },
   {
-    name: '网宿 CDNetworks',
+    name: ['brand.cdnetworks'],
     kind: 'international',
     run: viaHeaders('https://cdnperf-rum.cdnetworks.net/500b-bench.jpg', (h) => {
       const codes = [...(h.get('via') ?? '').matchAll(/PS-([A-Z]{3})-/g)].map((m) => m[1])
@@ -100,6 +101,7 @@ const CDNS: Cdn[] = [
 type State = { status: 'pending' } | { status: 'ok'; value: string } | { status: 'error'; msg: string; blocked: boolean }
 
 export default function CdnNodes() {
+  const { t, label } = useI18n()
   const [states, setStates] = useState<State[]>(() => CDNS.map(() => ({ status: 'pending' })))
   const [round, setRound] = useState(0)
 
@@ -125,14 +127,14 @@ export default function CdnNodes() {
 
   return (
     <>
-      <PageHeader title="CDN 命中节点查询">查看访问常见 CDN 服务时所命中的 CDN 边缘节点信息</PageHeader>
+      <PageHeader title={t('nav.cdn.title')}>{t('cdn.desc')}</PageHeader>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CDNS.map((c, i) => {
           const s = states[i]
           return (
-            <Card key={c.name} className="p-4">
+            <Card key={i} className="p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{c.name}</span>
+                <span className="text-sm font-semibold">{label(c.name)}</span>
                 <Tag kind={c.kind} />
               </div>
               <div className="mt-2 font-mono text-sm break-all">
@@ -141,7 +143,7 @@ export default function CdnNodes() {
                 ) : s.status === 'ok' ? (
                   s.value
                 ) : s.blocked ? (
-                  <span className="font-sans text-xs text-amber-600" title={s.msg}>可能被浏览器广告拦截插件拦截</span>
+                  <BlockedHint title={s.msg} />
                 ) : (
                   <span title={s.msg}><ErrorText /></span>
                 )}
@@ -152,7 +154,7 @@ export default function CdnNodes() {
       </div>
       <div className="mt-4 text-right">
         <button type="button" onClick={() => setRound((r) => r + 1)} className="text-xs text-gray-500 hover:text-gray-900">
-          重新检测
+          {t('common.rerun')}
         </button>
       </div>
     </>

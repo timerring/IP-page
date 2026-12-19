@@ -115,7 +115,7 @@ export async function cfTrace(host: string, timeout = 8000): Promise<Record<stri
   // 部分拦截插件不是直接拒绝，而是把 trace 替换成空响应
   if (!text.trim()) throw new BlockedError()
   const t = parseTrace(text)
-  if (!t.ip) throw new Error('无效的 trace 响应')
+  if (!t.ip) throw new Error('Invalid trace response')
   return t
 }
 

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
+import { BlockedHint, ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
+import { useI18n, type Label } from '../i18n'
 import { useGeo } from '../lib/hooks'
 import { joinGeo } from '../lib/ip'
 import { BlockedError, cfTrace, fetchDetectBlocked, jsonp, pool, randomString } from '../lib/net'
 
 interface Probe {
-  name: string
+  name: Label
   tags: TagKind[]
   run: () => Promise<{ ip: string; geo?: string; cc?: string }>
 }
@@ -22,7 +23,7 @@ const trace = (host: string) => async () => {
 const header = (url: string, name: string) => async () => {
   const res = await fetchDetectBlocked(url, { method: 'HEAD', timeout: 8000 })
   const ip = res.headers.get(name)
-  if (!ip) throw new Error('无法读取响应头')
+  if (!ip) throw new Error('Header not readable')
   return { ip: ip.split(',')[0].trim() }
 }
 
@@ -45,25 +46,25 @@ const t = (host: string, extra?: TagKind): Probe => ({ name: host, tags: extra ?
 
 const PROBES: Probe[] = [
   {
-    name: '阿里巴巴',
+    name: ['brand.alibaba'],
     tags: D,
     run: async () => {
       const d = await jsonp<AliDns>((cb) => `https://${Date.now()}-${randomString(16)}.dns-detect.alicdn.com/api/detect/DescribeDNSLookup?cb=${cb}`)
       return { ip: d.content.localIp }
     },
   },
-  { name: '网易', tags: D, run: header('https://necaptcha.nosdn.127.net/ab7f4275c1744aa28e0a8f3a1c58c532.png', 'cdn-user-ip') },
-  { name: '字节跳动', tags: D, run: header('https://perfops.byte-test.com/500b-bench.jpg', 'x-request-ip') },
+  { name: ['brand.netease'], tags: D, run: header('https://necaptcha.nosdn.127.net/ab7f4275c1744aa28e0a8f3a1c58c532.png', 'cdn-user-ip') },
+  { name: ['brand.bytedance'], tags: D, run: header('https://perfops.byte-test.com/500b-bench.jpg', 'x-request-ip') },
   {
-    name: '腾讯',
+    name: ['brand.tencent'],
     tags: D,
     run: async () => {
       const d = await jsonp<TencentIp>((cb) => `https://r.inews.qq.com/api/ip2city?otype=jsonp&callback=${cb}`)
-      if (d.ret !== 0 || !d.ip) throw new Error('获取失败')
+      if (d.ret !== 0 || !d.ip) throw new Error('Lookup failed')
       return { ip: d.ip, geo: joinGeo(d.country, d.province, d.city, d.district, d.isp) || undefined }
     },
   },
-  { name: 'Cloudflare 中国网络', tags: D, run: trace('perfops.cloudflareperf.com') },
+  { name: ['brand.cfChina'], tags: D, run: trace('perfops.cloudflareperf.com') },
   { name: 'www.qualcomm.cn', tags: D, run: trace('www.qualcomm.cn') },
   t('www.cloudflare.com'),
   { name: 'discord.com', tags: I, run: trace('gateway.discord.gg') },
@@ -98,9 +99,9 @@ const PROBES: Probe[] = [
   t('crunchyroll.com'),
   t('nodejs.org'),
   t('gitlab.com'),
-  { name: '字节跳动 海外 1', tags: I, run: header('https://perfops1.byteperf.com/500b-bench.jpg', 'x-request-ip') },
-  { name: '字节跳动 海外 2', tags: I, run: header('https://perfops2.byteperf.com/500b-bench.jpg', 'x-request-ip') },
-  { name: '字节跳动 海外 3', tags: I, run: header('https://perfops3.byteperf.com/500b-bench.jpg', 'x-request-ip') },
+  { name: ['brand.bytedanceIntl', { n: 1 }], tags: I, run: header('https://perfops1.byteperf.com/500b-bench.jpg', 'x-request-ip') },
+  { name: ['brand.bytedanceIntl', { n: 2 }], tags: I, run: header('https://perfops2.byteperf.com/500b-bench.jpg', 'x-request-ip') },
+  { name: ['brand.bytedanceIntl', { n: 3 }], tags: I, run: header('https://perfops3.byteperf.com/500b-bench.jpg', 'x-request-ip') },
 ]
 
 type RowState = { status: 'pending' } | { status: 'ok'; ip: string; geo?: string } | { status: 'error'; blocked: boolean }
@@ -119,6 +120,7 @@ function GeoCell({ ip, given }: { ip: string; given?: string }) {
 }
 
 export default function SplitTunnel() {
+  const { t, label } = useI18n()
   const [rows, setRows] = useState<RowState[]>(() => PROBES.map(() => ({ status: 'pending' })))
   const [show, setShow] = useState<'all' | 'ok'>('all')
 
@@ -146,24 +148,22 @@ export default function SplitTunnel() {
 
   return (
     <>
-      <PageHeader title="网站分流测试">
-        当使用了 Split Tunnel VPN 或四层分流代理软件时，这个工具可以查看你在访问不同网站时所使用的出口 IP 地址，用于测试分流规则
-      </PageHeader>
+      <PageHeader title={t('nav.split.title')}>{t('split.desc')}</PageHeader>
       <div className="mb-3 flex items-center justify-between text-sm text-gray-500">
-        <span>共发现 {ips.size} 个出口 IP</span>
+        <span>{t('split.found', { n: ips.size })}</span>
         <select value={show} onChange={(e) => setShow(e.target.value as 'all' | 'ok')} className="rounded-md border border-gray-200 bg-white px-2 py-1 text-sm">
-          <option value="all">显示全部</option>
-          <option value="ok">仅显示成功的</option>
+          <option value="all">{t('split.showAll')}</option>
+          <option value="ok">{t('split.showOk')}</option>
         </select>
       </div>
-      <Table head={[{ label: 'Website', minW: 220 }, { label: 'IP', minW: 160 }, { label: 'Geolocation', minW: 300 }]}>
+      <Table head={[{ label: t('col.website'), minW: 220 }, { label: t('col.ip'), minW: 160 }, { label: t('col.geo'), minW: 300 }]}>
         {PROBES.map((p, i) => {
           const r = rows[i]
           if (show === 'ok' && r.status !== 'ok') return null
           return (
-            <tr key={p.name} className="hover:bg-gray-50">
+            <tr key={i} className="hover:bg-gray-50">
               <td className={td}>
-                <span className="mr-2 font-medium">{p.name}</span>
+                <span className="mr-2 font-medium">{label(p.name)}</span>
                 <span className="inline-flex gap-1 align-middle">
                   {p.tags.map((k) => (
                     <Tag key={k} kind={k} />
@@ -175,9 +175,9 @@ export default function SplitTunnel() {
                   <Skeleton w="8rem" />
                 ) : r.status === 'error' ? (
                   r.blocked ? (
-                    <span className="font-sans text-xs text-amber-600">可能被浏览器广告拦截插件拦截</span>
+                    <BlockedHint />
                   ) : (
-                    <span className="text-gray-400">未获取到 IP 地址</span>
+                    <span className="text-gray-400">{t('split.noIp')}</span>
                   )
                 ) : (
                   r.ip

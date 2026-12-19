@@ -12,6 +12,16 @@
 | WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb） |
 
+## 多语言（i18n）
+
+自带轻量 i18n（`src/i18n/`），不依赖第三方库：
+
+- 支持 English、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский
+- 首次访问按浏览器 `navigator.languages` 自动匹配，匹配不到时用英文；导航栏右侧可手动切换，选择保存在 `localStorage`
+- 词典在 `src/i18n/locales/`，以 `en.ts` 为基准；其他语言的类型是 `Messages`，缺 key 或多 key 都会编译失败
+- 新增语言：复制 `en.ts` 翻译 → 在 `src/i18n/index.ts` 的 `LOCALES` 和 `LOADERS` 中登记
+- 国家/地区名称由浏览器 `Intl.DisplayNames` 按当前语言生成；第三方接口返回的地理位置文本保持原样
+
 ## 开发
 
 ```bash

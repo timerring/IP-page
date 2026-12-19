@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, Switch, Tag, cx, type TagKind } from '../components/ui'
+import { useI18n, type Label } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
 import { joinGeo, maskIP } from '../lib/ip'
 import { sleep, timeRequest } from '../lib/net'
@@ -16,6 +17,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
+  const { t } = useI18n()
   const { data, error, loading, retry } = useAsync((s) => fromIpSbFamily(family, s), [family])
   const failed = !loading && (error || !data)
 
@@ -30,7 +32,7 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
               <span className="inline-flex items-center gap-1 font-mono">
                 {hideIp ? maskIP(data!.ip) : data!.ip}
                 <CopyButton text={data!.ip} />
-                <Link to={`/query?ip=${encodeURIComponent(data!.ip)}`} title="查询这个 IP" aria-label="查询这个 IP" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                <Link to={`/query?ip=${encodeURIComponent(data!.ip)}`} title={t('home.lookup')} aria-label={t('home.lookup')} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                   <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 </Link>
               </span>
@@ -38,18 +40,18 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
           </Field>
           <span
             className={cx('mt-1 size-2.5 rounded-full', loading ? 'bg-gray-300' : failed ? 'bg-red-500' : 'bg-emerald-500')}
-            title={loading ? '检测中' : failed ? '不可用' : '可用'}
+            title={t(loading ? 'home.checking' : failed ? 'home.unavailable' : 'home.available')}
           />
         </div>
-        <Field label="Location">{data ? <><Flag cc={data.country_code} />{joinGeo(data.country, data.region !== data.city ? data.region : '', data.city) || '—'}</> : <Skeleton w="7rem" />}</Field>
+        <Field label={t('home.location')}>{data ? <><Flag cc={data.country_code} />{joinGeo(data.country, data.region !== data.city ? data.region : '', data.city) || '—'}</> : <Skeleton w="7rem" />}</Field>
         <Field label="ISP">{data ? data.isp || data.organization || '—' : <Skeleton w="10rem" />}</Field>
         <Field label="ASN">{data ? (data.asn ? `AS${data.asn} ${data.asn_organization ?? ''}` : '—') : <Skeleton w="12rem" />}</Field>
       </div>
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-gray-600">
-          <span>{family === 6 ? '你的网络可能不支持 IPv6' : '无法获取 IPv4 地址'}</span>
+          <span>{t(family === 6 ? 'home.noIpv6' : 'home.noIpv4')}</span>
           <button type="button" onClick={retry} className="rounded-md border border-gray-200 bg-white px-3 py-1 font-medium hover:bg-gray-50">
-            Retry
+            {t('common.retry')}
           </button>
         </div>
       )}
@@ -57,19 +59,20 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
   )
 }
 
-const SOURCES: Array<{ name: string; kind: TagKind; fn: (s: AbortSignal) => Promise<SourceResult> }> = [
+const SOURCES: Array<{ name: Label; kind: TagKind; fn: (s: AbortSignal) => Promise<SourceResult> }> = [
   { name: 'iP138.com', kind: 'domestic', fn: fromIp138 },
-  { name: 'IP.cn 查询网', kind: 'domestic', fn: fromIpCn },
+  { name: ['brand.ipcn'], kind: 'domestic', fn: fromIpCn },
   { name: 'Cloudflare', kind: 'international', fn: fromCloudflare },
   { name: 'IPinfo.io', kind: 'international', fn: fromIpinfo },
 ]
 
 function SourceRow({ name, kind, fn, hideIp, hidden }: (typeof SOURCES)[number] & { hideIp: boolean; hidden: boolean }) {
+  const { t, label } = useI18n()
   const { data, error, loading } = useAsync(fn, [])
   return (
     <div className="py-3 first:pt-0">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold">{name}</span>
+        <span className="text-sm font-semibold">{label(name)}</span>
         <Tag kind={kind} />
       </div>
       <div className="mt-1.5 space-y-0.5 text-sm">
@@ -78,18 +81,18 @@ function SourceRow({ name, kind, fn, hideIp, hidden }: (typeof SOURCES)[number] 
           {loading ? <Skeleton w="8rem" /> : error ? <ErrorText /> : <span className="font-mono">{hideIp || hidden ? maskIP(data!.ip) : data!.ip}</span>}
         </div>
         <div className="text-gray-700">
-          {loading ? <Skeleton w="10rem" /> : error ? null : hidden ? '已隐藏' : <><Flag cc={data!.countryCode} />{data!.geo || '—'}</>}
+          {loading ? <Skeleton w="10rem" /> : error ? null : hidden ? t('home.hidden') : <><Flag cc={data!.countryCode} />{data!.geo || '—'}</>}
         </div>
       </div>
     </div>
   )
 }
 
-const PING_TARGETS: Array<{ name: string; kind: TagKind; url: string; icon: string }> = [
-  { name: '字节跳动', kind: 'domestic', url: 'https://lf3-zlink-tos.ugurl.cn/obj/zebra-public/resource_lmmizj_1632398893.png', icon: '#3c8cff' },
+const PING_TARGETS: Array<{ name: Label; kind: TagKind; url: string; icon: string }> = [
+  { name: ['brand.bytedance'], kind: 'domestic', url: 'https://lf3-zlink-tos.ugurl.cn/obj/zebra-public/resource_lmmizj_1632398893.png', icon: '#3c8cff' },
   { name: 'Bilibili', kind: 'domestic', url: 'https://i0.hdslb.com/bfs/face/member/noface.jpg@24w_24h_1c', icon: '#fb7299' },
-  { name: '微信', kind: 'domestic', url: 'https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico', icon: '#07c160' },
-  { name: '淘宝', kind: 'domestic', url: 'https://img.alicdn.com/imgextra/i2/O1CN01qnQCrN1VkzAWiU4Hs_!!6000000002692-2-tps-33-33.png', icon: '#ff5000' },
+  { name: ['brand.wechat'], kind: 'domestic', url: 'https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico', icon: '#07c160' },
+  { name: ['brand.taobao'], kind: 'domestic', url: 'https://img.alicdn.com/imgextra/i2/O1CN01qnQCrN1VkzAWiU4Hs_!!6000000002692-2-tps-33-33.png', icon: '#ff5000' },
   { name: 'GitHub', kind: 'international', url: 'https://github.github.io/janky/images/bg_hr.png', icon: '#24292f' },
   { name: 'jsDelivr', kind: 'international', url: 'https://cdn.jsdelivr.net/npm/latency-test@1.0.0/generate_200', icon: '#e84d3d' },
   // 本站部署在 Cloudflare 上，测同源 trace 即为到 Cloudflare 边缘的延迟；
@@ -108,6 +111,7 @@ function latencyColor(ms: number | null) {
 }
 
 function PingCell({ name, kind, url, icon, round }: (typeof PING_TARGETS)[number] & { round: number }) {
+  const { t, label } = useI18n()
   const [results, setResults] = useState<number[]>([])
   useEffect(() => {
     if (round === 0) return
@@ -135,16 +139,16 @@ function PingCell({ name, kind, url, icon, round }: (typeof PING_TARGETS)[number
     <div className="p-4">
       <div className="flex items-center gap-2">
         <span className="size-2.5 rounded-sm" style={{ background: icon }} />
-        <span className="text-sm font-semibold">{name}</span>
+        <span className="text-sm font-semibold">{label(name)}</span>
         <Tag kind={kind} />
       </div>
       <div className="mt-2.5 flex items-center gap-3">
         <span className={cx('w-14 shrink-0 font-mono text-sm font-semibold', last != null && last < 0 && 'text-red-500')}>
-          {last == null ? '--ms' : last < 0 ? 'Fail' : `${last}ms`}
+          {last == null ? '--ms' : last < 0 ? t('home.pingFail') : `${last}ms`}
         </span>
         <div className="flex gap-1">
           {Array.from({ length: PING_ROUNDS }, (_, i) => (
-            <span key={i} className={cx('size-1.5 rounded-full', latencyColor(results[i] ?? null))} title={results[i] != null ? (results[i] < 0 ? '失败' : `${results[i]}ms`) : ''} />
+            <span key={i} className={cx('size-1.5 rounded-full', latencyColor(results[i] ?? null))} title={results[i] != null ? (results[i] < 0 ? t('home.pingFail') : `${results[i]}ms`) : ''} />
           ))}
         </div>
       </div>
@@ -153,6 +157,7 @@ function PingCell({ name, kind, url, icon, round }: (typeof PING_TARGETS)[number
 }
 
 export default function Home() {
+  const { t, rich } = useI18n()
   const [hideIp, setHideIp] = usePersistentState('hide-ip', false)
   const [hideDomestic, setHideDomestic] = usePersistentState('hide-domestic', false)
   const [hideIntl, setHideIntl] = usePersistentState('hide-intl', false)
@@ -165,7 +170,7 @@ export default function Home() {
 
   return (
     <>
-      <PageHeader title="本机 IP 查询">查看你当前网络的 IP 地址、位置信息和网络连通性</PageHeader>
+      <PageHeader title={t('nav.home')}>{t('home.desc')}</PageHeader>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-5 p-5">
@@ -175,45 +180,48 @@ export default function Home() {
         </Card>
         <Card className="flex flex-col p-5">
           <div className="divide-y divide-gray-100">
-            {SOURCES.map((s) => (
-              <SourceRow key={s.name} {...s} hideIp={hideIp} hidden={s.kind === 'domestic' ? hideDomestic : hideIntl} />
+            {SOURCES.map((s, i) => (
+              <SourceRow key={i} {...s} hideIp={hideIp} hidden={s.kind === 'domestic' ? hideDomestic : hideIntl} />
             ))}
           </div>
           <p className="mt-auto pt-3 text-xs text-gray-500">
-            完整分流测试请使用「<Link className="underline" to="/split-tunnel">网站分流测试</Link>」和「<Link className="underline" to="/multi">多出口策略路由 IP 查询</Link>」
+            {rich('home.moreTests', {
+              split: <Link className="underline" to="/split-tunnel">{t('nav.split.title')}</Link>,
+              multi: <Link className="underline" to="/multi">{t('nav.multi.title')}</Link>,
+            })}
           </p>
         </Card>
       </div>
 
       <Card className="mt-4 px-5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={showInfo ? '隐藏信息说明' : '显示信息说明'} className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
+          <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={t(showInfo ? 'home.hideInfo' : 'home.showInfo')} className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
           </button>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Switch label="隐藏 IP" checked={hideIp} onChange={setHideIp} />
-            <Switch label="隐藏国内信息" checked={hideDomestic} onChange={setHideDomestic} />
-            <Switch label="隐藏国际信息" checked={hideIntl} onChange={setHideIntl} />
+            <Switch label={t('home.hideIp')} checked={hideIp} onChange={setHideIp} />
+            <Switch label={t('home.hideDomestic')} checked={hideDomestic} onChange={setHideDomestic} />
+            <Switch label={t('home.hideIntl')} checked={hideIntl} onChange={setHideIntl} />
           </div>
         </div>
         {showInfo && (
           <div className="mt-3 space-y-1 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
-            <p>左侧 IPv4 / IPv6 分别通过只支持单一协议的接口检测，用于判断双栈连通性。</p>
-            <p>右侧「国内」来源反映你访问国内网站时的出口，「国际」来源反映访问海外网站时的出口；两者不同通常说明启用了分流。</p>
-            <p>下方连通性测试为浏览器发起的 HTTPS 请求耗时（含 DNS、TLS 握手），并非 ICMP Ping。截图分享前可打开「隐藏 IP」。</p>
+            <p>{t('home.info1')}</p>
+            <p>{t('home.info2')}</p>
+            <p>{t('home.info3')}</p>
           </div>
         )}
       </Card>
 
       <Card className="mt-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          {PING_TARGETS.map((t) => (
-            <PingCell key={t.name} {...t} round={round} />
+          {PING_TARGETS.map((p) => (
+            <PingCell key={p.url} {...p} round={round} />
           ))}
         </div>
         <div className="flex justify-end border-t border-gray-100 px-4 py-2">
           <button type="button" className="text-xs text-gray-500 hover:text-gray-900" onClick={() => setRound((r) => r + 1)}>
-            重新测试
+            {t('common.rerun')}
           </button>
         </div>
       </Card>

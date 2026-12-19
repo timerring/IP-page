@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, ErrorText, Flag, PageHeader, Skeleton, td } from '../components/ui'
+import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
-import { isIP, isIPv6, regionName } from '../lib/ip'
+import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
 
@@ -21,7 +22,7 @@ const asn = (v: unknown) => (v == null || v === '' ? undefined : String(v).toUpp
 
 interface Provider {
   name: string
-  note?: string
+  note?: Key
   run: (ip: string) => Promise<Row>
 }
 
@@ -51,10 +52,10 @@ const ONLINE: Provider[] = [
   },
   {
     name: 'IP-API.com',
-    note: '经由本站 /api/lookup 代理',
+    note: 'query.proxied',
     run: async (ip) => {
       const d = await fetchJson<J>(`/api/lookup?provider=ip-api&ip=${enc(ip)}`)
-      if (d.status !== 'success') throw new Error(d.message || '查询失败')
+      if (d.status !== 'success') throw new Error(d.message || 'Lookup failed')
       return { cc: d.countryCode, country: d.country, region: d.regionName, city: d.city, asn: d.as?.split(' ')[0], asOrg: d.asname || d.as?.split(' ').slice(1).join(' '), isp: d.isp }
     },
   },
@@ -62,7 +63,7 @@ const ONLINE: Provider[] = [
     name: 'IPInfo.io',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://ipinfo.io/${enc(ip)}/json`)
-      if (d.bogon) throw new Error('保留地址')
+      if (d.bogon) throw new Error('Bogon address')
       const [a, ...org] = String(d.org ?? '').split(' ')
       return { cc: d.country, country: d.country, region: d.region, city: d.city, asn: a || undefined, asOrg: org.join(' ') || undefined }
     },
@@ -78,7 +79,7 @@ const ONLINE: Provider[] = [
     name: 'ipwho.is',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://ipwho.is/${enc(ip)}`)
-      if (d.success === false) throw new Error(d.message || '查询失败')
+      if (d.success === false) throw new Error(d.message || 'Lookup failed')
       return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.connection?.asn), asOrg: d.connection?.org, isp: d.connection?.isp }
     },
   },
@@ -91,7 +92,7 @@ const ONLINE: Provider[] = [
   },
   {
     name: 'ipapi.is',
-    note: '经由本站 /api/lookup 代理',
+    note: 'query.proxied',
     run: async (ip) => {
       const d = await fetchJson<J>(`/api/lookup?provider=ipapi.is&ip=${enc(ip)}`)
       if (d.error) throw new Error(d.error)
@@ -119,18 +120,18 @@ const ONLINE: Provider[] = [
   },
 ]
 
-const OFFLINE: Array<{ name: string; db: MmdbName; size: string }> = [
-  { name: 'DB-IP Lite (mmdb)', db: 'dbip', size: '约 35 MB' },
-  { name: 'GeoLite2 (mmdb)', db: 'geolite2', size: '约 20 MB' },
+const OFFLINE: Array<{ name: string; db: MmdbName; size: Label }> = [
+  { name: 'DB-IP Lite (mmdb)', db: 'dbip', size: ['query.size', { n: 35 }] },
+  { name: 'GeoLite2 (mmdb)', db: 'geolite2', size: ['query.size', { n: 20 }] },
 ]
 
-const COLS: Array<[keyof Row, string]> = [
-  ['country', 'Country'],
-  ['region', 'Region'],
-  ['city', 'City'],
-  ['asn', 'ASN'],
-  ['asOrg', 'AS Org'],
-  ['isp', 'ISP'],
+const COLS: Array<[keyof Row, Key]> = [
+  ['country', 'col.country'],
+  ['region', 'col.region'],
+  ['city', 'col.city'],
+  ['asn', 'col.asn'],
+  ['asOrg', 'col.asOrg'],
+  ['isp', 'col.isp'],
 ]
 
 function Cells({ row }: { row?: Row }) {
@@ -153,26 +154,28 @@ function Cells({ row }: { row?: Row }) {
 }
 
 function OnlineRow({ p, ip }: { p: Provider; ip: string }) {
+  const { t } = useI18n()
   const { data, error, loading } = useAsync(() => p.run(ip), [ip])
   return (
     <tr className="hover:bg-gray-50">
-      <td className={`${td} font-medium`} title={p.note}>{p.name}</td>
-      {loading ? <Cells /> : error ? <td colSpan={COLS.length} className={td}><ErrorText>{`获取失败：${error.message}`}</ErrorText></td> : <Cells row={data} />}
+      <td className={`${td} font-medium`} title={p.note && t(p.note)}>{p.name}</td>
+      {loading ? <Cells /> : error ? <td colSpan={COLS.length} className={td}><ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText></td> : <Cells row={data} />}
     </tr>
   )
 }
 
 function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & { ip: string; enabled: boolean }) {
+  const { t, label, region } = useI18n()
   const [progress, setProgress] = useState(0)
   const family = isIPv6(ip) ? 6 : 4
   const { data, error, loading } = useAsync(
     enabled
       ? async () => {
           const { city, asn } = await lookupMmdb(db, ip, family, (b) => setProgress((p) => p + b))
-          if (!city && !asn) throw new Error('库中无此 IP')
+          if (!city && !asn) throw new Error(t('query.notInDb'))
           return {
             cc: city?.country_code,
-            country: city?.country_code ? regionName(city.country_code) : undefined,
+            country: city?.country_code ? region(city.country_code) : undefined,
             region: [city?.state1, city?.state2].filter(Boolean).join(' ') || undefined,
             city: city?.city || undefined,
             asn: asn?.autonomous_system_number ? `AS${asn.autonomous_system_number}` : undefined,
@@ -186,9 +189,9 @@ function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & 
     <tr className="hover:bg-gray-50">
       <td className={`${td} font-medium`}>{name}</td>
       {!enabled ? (
-        <td colSpan={COLS.length} className={`${td} text-xs text-gray-400`}>离线库需下载 {size}，点击上方「加载离线库」后在浏览器本地查询</td>
+        <td colSpan={COLS.length} className={`${td} text-xs text-gray-400`}>{t('query.offlineHint', { size: label(size) })}</td>
       ) : loading ? (
-        <td colSpan={COLS.length} className={`${td} text-xs text-gray-500`}>下载中… {(progress / 1048576).toFixed(1)} MB</td>
+        <td colSpan={COLS.length} className={`${td} text-xs text-gray-500`}>{t('query.downloading', { mb: (progress / 1048576).toFixed(1) })}</td>
       ) : error ? (
         <td colSpan={COLS.length} className={td}><ErrorText>{error.message}</ErrorText></td>
       ) : (
@@ -199,6 +202,7 @@ function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & 
 }
 
 export default function Query() {
+  const { t } = useI18n()
   const [params, setParams] = useSearchParams()
   const ip = (params.get('ip') ?? '').trim()
   const [input, setInput] = useState(ip)
@@ -215,21 +219,21 @@ export default function Query() {
 
   return (
     <>
-      <PageHeader title="IP 洞察">通过多个 IP 数据供应商，洞察 IP 的地理位置等信息。部分供应商可能存在调用频率限制</PageHeader>
+      <PageHeader title={t('nav.query.title')}>{t('query.desc')}</PageHeader>
       <Card className="mb-4 p-4">
         <form onSubmit={submit} className="flex flex-wrap gap-2">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="请输入 IP 地址（例如 8.8.8.8）"
+            placeholder={t('query.placeholder')}
             className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-blue-500"
           />
-          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500">Query</button>
+          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500">{t('query.submit')}</button>
           <button type="button" disabled={!valid || offline} onClick={() => setOffline(true)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">
-            加载离线库
+            {t('query.loadOffline')}
           </button>
         </form>
-        {ip && !valid && <p className="mt-2 text-xs text-red-500">「{ip}」不是有效的 IPv4 / IPv6 地址</p>}
+        {ip && !valid && <p className="mt-2 text-xs text-red-500">{t('query.invalid', { ip })}</p>}
       </Card>
 
       <Card className="overflow-hidden">
@@ -237,9 +241,9 @@ export default function Query() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50 text-left">
-                <th className="px-4 py-2.5 font-semibold" style={{ minWidth: 190 }}>Provider</th>
+                <th className="px-4 py-2.5 font-semibold" style={{ minWidth: 190 }}>{t('col.provider')}</th>
                 {COLS.map(([k, l]) => (
-                  <th key={k} className="px-4 py-2.5 font-semibold whitespace-nowrap">{l}</th>
+                  <th key={k} className="px-4 py-2.5 font-semibold whitespace-nowrap">{t(l)}</th>
                 ))}
               </tr>
             </thead>
