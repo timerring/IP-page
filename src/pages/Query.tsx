@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, ErrorText, Flag, PageHeader, Skeleton, td } from '../components/ui'
 import { useI18n, type Key, type Label } from '../i18n'
@@ -6,6 +6,8 @@ import { useAsync } from '../lib/hooks'
 import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
+
+const AsnInfo = lazy(() => import('../components/AsnInfo'))
 
 interface Row {
   cc?: string
@@ -265,6 +267,15 @@ export default function Query() {
           </table>
         </div>
       </Card>
+
+      {valid && (
+        <Card className="mt-4 p-5">
+          <h2 className="mb-4 text-base font-semibold">{t('asn.title')}</h2>
+          <Suspense fallback={<Skeleton w="60%" />}>
+            <AsnInfo key={ip} ip={ip} />
+          </Suspense>
+        </Card>
+      )}
     </>
   )
 }
