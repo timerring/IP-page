@@ -14,6 +14,7 @@ const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
 const Whois = lazy(() => import('./pages/Whois'))
 const AdBlock = lazy(() => import('./pages/AdBlock'))
+const Fingerprint = lazy(() => import('./pages/Fingerprint'))
 
 function NotFound() {
   const { t } = useI18n()
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="ip-calc" element={<IpCalc />} />
             <Route path="whois" element={<Whois />} />
             <Route path="adblock-test" element={<AdBlock />} />
+            <Route path="fingerprint" element={<Fingerprint />} />
             <Route path="*" element={<NotFound />} />
           </Route>
       </Routes>
