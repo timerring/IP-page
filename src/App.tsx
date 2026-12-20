@@ -13,6 +13,7 @@ const Stun = lazy(() => import('./pages/Stun'))
 const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
 const Whois = lazy(() => import('./pages/Whois'))
+const AsnProfile = lazy(() => import('./pages/AsnProfile'))
 const AdBlock = lazy(() => import('./pages/AdBlock'))
 const Fingerprint = lazy(() => import('./pages/Fingerprint'))
 const Latency = lazy(() => import('./pages/Latency'))
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="ip-calc" element={<IpCalc />} />
             <Route path="mac-lookup" element={<MacLookup />} />
             <Route path="whois" element={<Whois />} />
+            <Route path="asn" element={<AsnProfile />} />
             <Route path="adblock-test" element={<AdBlock />} />
             <Route path="fingerprint" element={<Fingerprint />} />
             <Route path="persona" element={<Persona />} />

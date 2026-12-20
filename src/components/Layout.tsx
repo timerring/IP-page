@@ -25,6 +25,7 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/dns-compare', label: 'nav.dnsCmp', title: 'nav.dnsCmp.title' },
     { to: '/query', label: 'nav.query', title: 'nav.query.title' },
     { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
+    { to: '/asn', label: 'nav.asn', title: 'nav.asn.title' },
     { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
     { to: '/mac-lookup', label: 'nav.mac', title: 'nav.mac.title' },
   ],

@@ -13,6 +13,7 @@
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API 外都由访问者浏览器直连 |
 | 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
 | 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |
+| ASN 档案 | `/asn?asn=` | 自有 `/api/asn` 汇总 Cloudflare Radar（网络信息、流量构成、连接质量、全部前缀及 RPKI 状态）和 CAIDA AS Rank（全球排名、客户锥）；浏览器直接查询 RIPEstat（上下游邻居）和 PeeringDB（交换中心、数据中心） |
 
 ## 命令行
 
@@ -65,6 +66,7 @@ npm run dev:cf     # 构建并用 wrangler 本地模拟 Cloudflare Pages（含 F
 可选环境变量（Pages 项目 → 设置 → 环境变量）：
 
 - `IPAPI_PRO_KEY`：IP-API Pro 的 Key；不填则走免费的 `http://ip-api.com`（每分钟 45 次）
+- `CLOUDFLARE_RADAR_TOKEN`：Cloudflare API 令牌，只需 Radar 读取权限，建议设为加密变量；不填时 ASN 档案页不显示流量、连接质量和 RPKI 状态，前缀列表改用 RIPEstat
 
 > 国内访问请绑定自定义域名，`*.pages.dev` 在中国大陆经常无法解析。
 
