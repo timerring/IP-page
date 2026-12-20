@@ -63,6 +63,8 @@ const zhTW: Messages = {
   'common.stop': '停止',
   'common.copy': '複製',
   'common.copyAria': '複製到剪貼簿',
+  'common.screenshot': '儲存為圖片',
+  'common.screenshotFailed': '圖片產生失敗',
   'common.blocked': '可能被瀏覽器廣告封鎖擴充功能攔截',
   'common.listSep': '、',
   'common.footer': '資料來自各第三方公開介面，僅供參考',

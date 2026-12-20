@@ -63,6 +63,8 @@ const pt: Messages = {
   'common.stop': 'Parar',
   'common.copy': 'Copiar',
   'common.copyAria': 'Copiar para a área de transferência',
+  'common.screenshot': 'Salvar como imagem',
+  'common.screenshotFailed': 'Não foi possível criar a imagem',
   'common.blocked': 'Possivelmente bloqueado por uma extensão de bloqueio de anúncios do navegador',
   'common.listSep': ', ',
   'common.footer': 'Dados de APIs públicas de terceiros, apenas para referência',

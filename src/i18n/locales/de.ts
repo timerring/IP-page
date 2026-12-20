@@ -63,6 +63,8 @@ const de: Messages = {
   'common.stop': 'Stopp',
   'common.copy': 'Kopieren',
   'common.copyAria': 'In die Zwischenablage kopieren',
+  'common.screenshot': 'Als Bild speichern',
+  'common.screenshotFailed': 'Das Bild konnte nicht erstellt werden',
   'common.blocked': 'Möglicherweise durch eine Werbeblocker-Erweiterung blockiert',
   'common.listSep': ', ',
   'common.footer': 'Daten von öffentlichen Drittanbieter-APIs, nur zur Orientierung',

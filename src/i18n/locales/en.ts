@@ -67,6 +67,8 @@ const en = {
   'common.stop': 'Stop',
   'common.copy': 'Copy',
   'common.copyAria': 'Copy to clipboard',
+  'common.screenshot': 'Save as image',
+  'common.screenshotFailed': 'Could not create the image',
   'common.blocked': 'Possibly blocked by an ad-blocking browser extension',
   'common.listSep': ', ',
   'common.footer': 'Data from third-party public APIs, for reference only',

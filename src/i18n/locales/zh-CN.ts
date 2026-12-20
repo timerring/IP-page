@@ -63,6 +63,8 @@ const zhCN: Messages = {
   'common.stop': '停止',
   'common.copy': '复制',
   'common.copyAria': '复制到剪贴板',
+  'common.screenshot': '保存为图片',
+  'common.screenshotFailed': '图片生成失败',
   'common.blocked': '可能被浏览器广告拦截插件拦截',
   'common.listSep': '、',
   'common.footer': '数据来自各第三方公开接口，仅供参考',
