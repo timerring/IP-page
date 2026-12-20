@@ -105,6 +105,12 @@ const ko: Messages = {
   'home.info2': '오른쪽의 "중국" 소스는 중국 본토 사이트에 접속할 때의 출구를, "해외" 소스는 해외 사이트에 접속할 때의 출구를 보여 줍니다. 두 값이 다르면 분할 라우팅이 활성화되어 있을 가능성이 큽니다.',
   'home.info3': '아래 연결 테스트는 브라우저가 보낸 HTTPS 요청 시간(DNS 및 TLS 핸드셰이크 포함)을 측정하며, ICMP Ping이 아닙니다. 스크린샷을 공유하기 전에 "IP 숨기기"를 켜세요.',
   'home.pingFail': '실패',
+  'home.cli.title': '명령줄',
+  'home.cli.desc': '터미널에서 curl로 IP 주소를 확인할 수 있습니다.',
+  'home.cli.default': '기본 출구',
+  'home.cli.v4': 'IPv4만',
+  'home.cli.v6': 'IPv6만',
+  'home.cli.geo': '위치 정보 포함(JSON)',
 
   'split.desc': '분할 터널 VPN이나 4계층 분할 라우팅 프록시를 사용하는 경우, 이 도구로 여러 웹사이트에 접속할 때 사용되는 출구 IP를 확인하여 라우팅 규칙을 테스트할 수 있습니다',
   'split.found': '출구 IP {n}개 발견',

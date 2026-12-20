@@ -105,6 +105,12 @@ const zhCN: Messages = {
   'home.info2': '右侧「国内」来源反映你访问国内网站时的出口，「国际」来源反映访问海外网站时的出口；两者不同通常说明启用了分流。',
   'home.info3': '下方连通性测试为浏览器发起的 HTTPS 请求耗时（含 DNS、TLS 握手），并非 ICMP Ping。截图分享前可打开「隐藏 IP」。',
   'home.pingFail': '失败',
+  'home.cli.title': '命令行',
+  'home.cli.desc': '在终端里用 curl 获取本机 IP 地址。',
+  'home.cli.default': '默认出口',
+  'home.cli.v4': '仅 IPv4',
+  'home.cli.v6': '仅 IPv6',
+  'home.cli.geo': '含位置信息（JSON）',
 
   'split.desc': '当使用了 Split Tunnel VPN 或四层分流代理软件时，这个工具可以查看你在访问不同网站时所使用的出口 IP 地址，用于测试分流规则',
   'split.found': '共发现 {n} 个出口 IP',

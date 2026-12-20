@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import AsnDialog from '../components/AsnDialog'
 import LocationMap from '../components/LocationMap'
 import { Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, Switch, Tag, cx, type TagKind } from '../components/ui'
-import { useI18n, type Label } from '../i18n'
+import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
 import { joinGeo, maskIP } from '../lib/ip'
 import { sleep, timeRequest } from '../lib/net'
@@ -229,6 +229,38 @@ function PingCell({ name, kind, url, icon, round }: (typeof PING_TARGETS)[number
   )
 }
 
+const CLI_COMMANDS: Array<{ label: Key; flag?: string; path: string }> = [
+  { label: 'home.cli.default', path: '/api/ip' },
+  { label: 'home.cli.v4', flag: '-4', path: '/api/ip' },
+  { label: 'home.cli.v6', flag: '-6', path: '/api/ip' },
+  { label: 'home.cli.geo', path: '/api/geo' },
+]
+
+/** curl commands for the plain-text /api/ip endpoint, built from the origin the page is served on */
+function CliCard() {
+  const { t } = useI18n()
+  return (
+    <Card className="mt-4 p-5">
+      <h2 className="text-sm font-semibold">{t('home.cli.title')}</h2>
+      <p className="mt-1 text-xs text-gray-500">{t('home.cli.desc')}</p>
+      <div className="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
+        {CLI_COMMANDS.map((c) => {
+          const cmd = `curl ${c.flag ? `${c.flag} ` : ''}${window.location.origin}${c.path}`
+          return (
+            <div key={c.label} className="min-w-0">
+              <div className="text-xs text-gray-500">{t(c.label)}</div>
+              <div className="mt-1 flex items-center gap-1 rounded-lg bg-gray-50 py-1 pr-1 pl-3">
+                <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">{cmd}</code>
+                <CopyButton text={cmd} className="shrink-0" />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
 export default function Home() {
   const { t, rich } = useI18n()
   const [hideIp, setHideIp] = usePersistentState('hide-ip', false)
@@ -300,6 +332,8 @@ export default function Home() {
           </button>
         </div>
       </Card>
+
+      <CliCard />
     </>
   )
 }

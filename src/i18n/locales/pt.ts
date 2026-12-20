@@ -105,6 +105,12 @@ const pt: Messages = {
   'home.info2': 'À direita, as fontes "China" mostram a saída que você usa para sites da China continental e as fontes "Global", a saída para sites no exterior; se forem diferentes, o roteamento dividido provavelmente está ativado.',
   'home.info3': 'O teste de conectividade abaixo mede requisições HTTPS feitas pelo navegador (incluindo DNS e handshake TLS), não ping ICMP. Ative "Ocultar IP" antes de compartilhar uma captura de tela.',
   'home.pingFail': 'Falhou',
+  'home.cli.title': 'Linha de comando',
+  'home.cli.desc': 'Obtenha seu endereço IP em um terminal com curl.',
+  'home.cli.default': 'Saída padrão',
+  'home.cli.v4': 'Somente IPv4',
+  'home.cli.v6': 'Somente IPv6',
+  'home.cli.geo': 'Com localização (JSON)',
 
   'split.desc': 'Se você usa uma VPN com split tunnel ou um proxy de roteamento dividido na camada 4, esta ferramenta mostra qual IP de saída você usa ao acessar diferentes sites, para que você possa testar suas regras de roteamento',
   'split.found': '{n} IPs de saída encontrados',

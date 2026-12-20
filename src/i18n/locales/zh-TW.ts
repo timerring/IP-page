@@ -105,6 +105,12 @@ const zhTW: Messages = {
   'home.info2': '右側「國內」來源反映你造訪中國大陸網站時的出口，「國際」來源反映造訪海外網站時的出口；兩者不同通常表示啟用了分流。',
   'home.info3': '下方連通性測試為瀏覽器發起的 HTTPS 請求耗時（含 DNS、TLS 交握），並非 ICMP Ping。截圖分享前可開啟「隱藏 IP」。',
   'home.pingFail': '失敗',
+  'home.cli.title': '命令列',
+  'home.cli.desc': '在終端機裡用 curl 取得本機 IP 位址。',
+  'home.cli.default': '預設出口',
+  'home.cli.v4': '僅 IPv4',
+  'home.cli.v6': '僅 IPv6',
+  'home.cli.geo': '含位置資訊（JSON）',
 
   'split.desc': '當使用了 Split Tunnel VPN 或四層分流代理軟體時，這個工具可以查看你在造訪不同網站時所使用的出口 IP 位址，用於測試分流規則',
   'split.found': '共發現 {n} 個出口 IP',

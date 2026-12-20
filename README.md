@@ -12,6 +12,17 @@
 | WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb） |
 
+## 命令行
+
+在终端里用 curl 查询出口 IP（首页底部也有同样的命令，可一键复制）：
+
+```bash
+curl https://<你的域名>/api/ip       # 默认出口，纯文本一行
+curl -4 https://<你的域名>/api/ip    # 仅 IPv4
+curl -6 https://<你的域名>/api/ip    # 仅 IPv6
+curl https://<你的域名>/api/geo      # 带地理位置的 JSON
+```
+
 ## 多语言（i18n）
 
 自带轻量 i18n（`src/i18n/`），不依赖第三方库：

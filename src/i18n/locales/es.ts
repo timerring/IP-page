@@ -105,6 +105,12 @@ const es: Messages = {
   'home.info2': 'A la derecha, las fuentes "China" muestran la salida que usas para sitios de China continental y las fuentes "Global", la salida para sitios del extranjero; si son distintas, lo más probable es que el enrutamiento dividido esté activado.',
   'home.info3': 'La prueba de conectividad de abajo mide solicitudes HTTPS hechas por el navegador (incluidos DNS y el handshake TLS), no un ping ICMP. Activa "Ocultar IP" antes de compartir una captura de pantalla.',
   'home.pingFail': 'Error',
+  'home.cli.title': 'Línea de comandos',
+  'home.cli.desc': 'Obtén tu dirección IP desde un terminal con curl.',
+  'home.cli.default': 'Salida predeterminada',
+  'home.cli.v4': 'Solo IPv4',
+  'home.cli.v6': 'Solo IPv6',
+  'home.cli.geo': 'Con ubicación (JSON)',
 
   'split.desc': 'Si usas una VPN con split tunnel o un proxy de enrutamiento dividido en capa 4, esta herramienta muestra qué IP de salida usas al visitar distintos sitios web, para que puedas probar tus reglas de enrutamiento',
   'split.found': '{n} IP de salida encontradas',
