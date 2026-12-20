@@ -63,6 +63,8 @@ const ru: Messages = {
   'common.stop': 'Остановить',
   'common.copy': 'Копировать',
   'common.copyAria': 'Скопировать в буфер обмена',
+  'common.screenshot': 'Сохранить как изображение',
+  'common.screenshotFailed': 'Не удалось создать изображение',
   'common.blocked': 'Возможно, заблокировано расширением-блокировщиком рекламы',
   'common.listSep': ', ',
   'common.footer': 'Данные получены из сторонних публичных API и приводятся только для справки',

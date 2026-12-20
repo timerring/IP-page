@@ -1,6 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useI18n, type Label } from '../i18n'
 import { flagEmoji } from '../lib/ip'
+import { saveScreenshot } from '../lib/screenshot'
 
 export function cx(...c: Array<string | false | null | undefined>) {
   return c.filter(Boolean).join(' ')
@@ -9,9 +11,66 @@ export function cx(...c: Array<string | false | null | undefined>) {
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <ScreenshotButton />
+      </div>
       {children && <p className="mt-2 text-sm leading-relaxed text-gray-500">{children}</p>}
     </header>
+  )
+}
+
+/**
+ * Saves the surrounding `data-screenshot-root` element (the page content, see Layout) as a PNG.
+ * The button itself is left out of the picture.
+ */
+export function ScreenshotButton() {
+  const { t } = useI18n()
+  const { pathname } = useLocation()
+  const ref = useRef<HTMLButtonElement>(null)
+  const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'error'>('idle')
+
+  const onClick = async () => {
+    const root = ref.current?.closest<HTMLElement>('[data-screenshot-root]')
+    if (!root || state === 'busy') return
+    setState('busy')
+    let next: 'ok' | 'error' = 'ok'
+    try {
+      const page = pathname.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'
+      await saveScreenshot(root, `ip-page-${page}`)
+    } catch {
+      next = 'error'
+    }
+    setState(next)
+    setTimeout(() => setState('idle'), next === 'ok' ? 1200 : 3000)
+  }
+
+  const text = state === 'error' ? t('common.screenshotFailed') : t('common.screenshot')
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-screenshot-exclude
+      aria-label={text}
+      title={text}
+      disabled={state === 'busy'}
+      onClick={onClick}
+      className={cx(
+        'mt-0.5 shrink-0 rounded-lg border border-gray-200 p-2 hover:bg-gray-50 disabled:cursor-wait',
+        state === 'error' ? 'text-red-500' : 'text-gray-500 hover:text-gray-900',
+      )}
+    >
+      {state === 'busy' ? (
+        <svg viewBox="0 0 24 24" className="size-4 animate-spin" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 3a9 9 0 1 0 9 9" strokeLinecap="round" /></svg>
+      ) : state === 'ok' ? (
+        <svg viewBox="0 0 20 20" className="size-4 text-emerald-600" fill="currentColor" aria-hidden><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h1.6a1 1 0 0 0 .8-.4l.9-1.2a1 1 0 0 1 .8-.4h4.8a1 1 0 0 1 .8.4l.9 1.2a1 1 0 0 0 .8.4h1.6A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z" />
+          <circle cx="12" cy="13" r="3.25" />
+        </svg>
+      )}
+    </button>
   )
 }
 

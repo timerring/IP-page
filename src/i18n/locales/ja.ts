@@ -63,6 +63,8 @@ const ja: Messages = {
   'common.stop': '停止',
   'common.copy': 'コピー',
   'common.copyAria': 'クリップボードにコピー',
+  'common.screenshot': '画像として保存',
+  'common.screenshotFailed': '画像を作成できませんでした',
   'common.blocked': 'ブラウザの広告ブロック拡張機能にブロックされた可能性があります',
   'common.listSep': '、',
   'common.footer': 'データは各種サードパーティの公開 API から取得しています。参考情報としてご利用ください',

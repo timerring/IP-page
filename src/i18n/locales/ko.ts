@@ -63,6 +63,8 @@ const ko: Messages = {
   'common.stop': '중지',
   'common.copy': '복사',
   'common.copyAria': '클립보드에 복사',
+  'common.screenshot': '이미지로 저장',
+  'common.screenshotFailed': '이미지를 만들지 못했습니다',
   'common.blocked': '브라우저 광고 차단 확장 프로그램에 의해 차단되었을 수 있습니다',
   'common.listSep': ', ',
   'common.footer': '데이터는 제3자 공개 API에서 제공되며 참고용입니다',

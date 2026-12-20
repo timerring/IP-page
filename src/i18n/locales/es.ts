@@ -63,6 +63,8 @@ const es: Messages = {
   'common.stop': 'Detener',
   'common.copy': 'Copiar',
   'common.copyAria': 'Copiar al portapapeles',
+  'common.screenshot': 'Guardar como imagen',
+  'common.screenshotFailed': 'No se pudo crear la imagen',
   'common.blocked': 'Posiblemente bloqueado por una extensión de bloqueo de anuncios del navegador',
   'common.listSep': ', ',
   'common.footer': 'Datos de API públicas de terceros, solo como referencia',

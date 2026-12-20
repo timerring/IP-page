@@ -124,7 +124,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <Nav />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-12" role="main">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-12" role="main" data-screenshot-root>
         <Suspense fallback={<div className="py-20 text-center text-sm text-gray-400">{t('common.loading')}</div>}>
           <Outlet />
         </Suspense>
