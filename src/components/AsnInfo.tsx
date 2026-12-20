@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
 import { useAsync } from '../lib/hooks'
 import {
@@ -243,6 +243,64 @@ function Upstream({ prefix, origin }: { prefix: string; origin: string }) {
 }
 
 const HISTORY_ROWS = 8
+const TIP_W = 288
+
+/**
+ * Hover/focus/tap popup. Positioned with `position: fixed` from the trigger's rect, because the history
+ * table sits in an overflow-x container (and sometimes a modal) that would clip an absolutely placed box.
+ */
+function Tip({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null)
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - TIP_W / 2), window.innerWidth - TIP_W - 8)
+    const above = r.top > 200
+    setPos({ left, top: above ? r.top - 8 : r.bottom + 8, above })
+  }
+  const hide = () => setPos(null)
+  useEffect(() => {
+    if (!pos) return
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
+    return () => {
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
+    }
+  }, [pos])
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        aria-expanded={!!pos}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onClick={() => (pos ? hide() : show())}
+        className="ml-1 inline-flex size-5 cursor-help items-center justify-center rounded-full align-[-3px] text-amber-600 hover:bg-amber-50"
+      >
+        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" />
+          <path d="M12 10v5M12 18h.01" strokeLinecap="round" />
+        </svg>
+      </button>
+      {pos && (
+        <div
+          role="tooltip"
+          className="pointer-events-none fixed z-[60] rounded-lg border border-amber-200 bg-white p-3 text-xs leading-relaxed whitespace-normal text-gray-700 shadow-lg"
+          style={{ left: pos.left, top: pos.top, width: TIP_W, transform: pos.above ? 'translateY(-100%)' : undefined }}
+        >
+          <div className="mb-1 font-semibold text-amber-700">{title}</div>
+          {children}
+        </div>
+      )}
+    </>
+  )
+}
 
 function History({ prefix, ip, origins }: { prefix: string; ip: string; origins: string[] }) {
   const { t } = useI18n()
@@ -283,7 +341,18 @@ function History({ prefix, ip, origins }: { prefix: string; ip: string; origins:
                     <tr key={`${r.origin}-${r.prefix}`}>
                       <td className={tdc}>
                         <AsLink asn={r.origin} className={other ? 'text-amber-700' : undefined} />
-                        {other && <span className="ml-1 cursor-help text-amber-600" title={t('asn.otherOrigin')}>⚠</span>}
+                        {other && (
+                          <Tip label={t('asn.warnTitle')} title={t('asn.warnTitle')}>
+                            {t(r.current ? 'asn.warnNow' : 'asn.warnPast', {
+                              asn: r.origin,
+                              prefix: r.prefix,
+                              first: r.first,
+                              last: r.last,
+                              days: r.days,
+                              owner: origins.map((a) => `AS${a}`).join(', '),
+                            })}
+                          </Tip>
+                        )}
                       </td>
                       <td className={cx(tdc, 'font-mono text-xs')}>{r.prefix}</td>
                       <td className={cx(tdc, 'text-xs text-gray-600 tabular-nums')}>
