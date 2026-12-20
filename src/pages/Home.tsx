@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import AsnDialog from '../components/AsnDialog'
+import LocationMap from '../components/LocationMap'
 import { Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, Switch, Tag, cx, type TagKind } from '../components/ui'
 import { useI18n, type Label } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
@@ -60,7 +61,7 @@ function CoordsValue({ lat, lon }: { lat?: number; lon?: number }) {
   )
 }
 
-function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
+function FamilyBlock({ family, hideIp, showMap }: { family: 4 | 6; hideIp: boolean; showMap: boolean }) {
   const { t } = useI18n()
   const { data, error, loading, retry } = useAsync((s) => fromIpSbFamily(family, s), [family])
   const failed = !loading && (error || !data)
@@ -112,6 +113,12 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
           <Field label={t('home.timezone')}>{data ? <TimeZoneValue tz={data.timezone} /> : <Skeleton w="9rem" />}</Field>
           <Field label={t('home.coords')}>{data ? <CoordsValue lat={data.latitude} lon={data.longitude} /> : <Skeleton w="8rem" />}</Field>
         </div>
+        {showMap &&
+          (data ? (
+            data.latitude != null && data.longitude != null && <LocationMap key={`${data.latitude},${data.longitude}`} lat={data.latitude} lon={data.longitude} />
+          ) : (
+            loading && <div className="h-44 animate-pulse rounded-lg bg-gray-100" />
+          ))}
       </div>
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-gray-600">
@@ -227,6 +234,7 @@ export default function Home() {
   const [hideIp, setHideIp] = usePersistentState('hide-ip', false)
   const [hideDomestic, setHideDomestic] = usePersistentState('hide-domestic', false)
   const [hideIntl, setHideIntl] = usePersistentState('hide-intl', false)
+  const [showMap, setShowMap] = usePersistentState('show-map', true)
   const [showInfo, setShowInfo] = useState(false)
   const [round, setRound] = useState(0)
   useEffect(() => {
@@ -240,9 +248,9 @@ export default function Home() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-5 p-5">
-          <FamilyBlock family={4} hideIp={hideIp} />
+          <FamilyBlock family={4} hideIp={hideIp} showMap={showMap} />
           <hr className="border-gray-100" />
-          <FamilyBlock family={6} hideIp={hideIp} />
+          <FamilyBlock family={6} hideIp={hideIp} showMap={showMap} />
         </Card>
         <Card className="flex flex-col p-5">
           <div className="divide-y divide-gray-100">
@@ -268,6 +276,7 @@ export default function Home() {
             <Switch label={t('home.hideIp')} checked={hideIp} onChange={setHideIp} />
             <Switch label={t('home.hideDomestic')} checked={hideDomestic} onChange={setHideDomestic} />
             <Switch label={t('home.hideIntl')} checked={hideIntl} onChange={setHideIntl} />
+            <Switch label={t('home.showMap')} checked={showMap} onChange={setShowMap} />
           </div>
         </div>
         {showInfo && (
