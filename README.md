@@ -1,6 +1,6 @@
 # IP Page
 
-一个纯前端为主的网络环境测试工具，部署在 Cloudflare Pages（静态页面 + 两个 Pages Functions）。
+一个纯前端为主的网络环境测试工具，部署在 Cloudflare Pages（静态页面 + 少量 Pages Functions）。
 
 | 页面 | 路径 | 原理 |
 | --- | --- | --- |
@@ -11,6 +11,7 @@
 | DNS 出口查询 | `/dns-exit-lookup` | 网易 nstool、阿里、ip-api EDNS、Fastly、Surfshark、BrowserLeaks、ipleak.net 的 DNS 泄漏检测 |
 | WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb） |
+| 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
 
 ## 命令行
 
