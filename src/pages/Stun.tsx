@@ -4,7 +4,7 @@ import { useI18n, type Label } from '../i18n'
 import { useGeo } from '../lib/hooks'
 import { isIP, isIPv4, isPrivateIP } from '../lib/ip'
 import { cfTrace, pool } from '../lib/net'
-import { gatherAll, type Gathered } from '../lib/webrtc'
+import { classifyNat, gatherAll, probeMappings, type Gathered, type NatVerdict } from '../lib/webrtc'
 
 interface StunServer {
   host: string
@@ -160,6 +160,92 @@ function PrivacyCard({ supported }: { supported: boolean }) {
 
 type State = { status: 'pending' } | { status: 'ok'; ips: string[] } | { status: 'error' }
 
+/** Well-run servers on separate networks; the NAT test uses up to two answering ones from each group */
+const NAT_HOSTS = [
+  ['stun.miwifi.com', 'stun.qq.com', 'stun.hitv.com', '39.107.142.158', 'stun.douyucdn.cn'],
+  ['stun.cloudflare.com', 'stun.l.google.com:19302', 'global.stun.twilio.com', 'stun.nextcloud.com', 'stunserver.stunprotocol.org'],
+]
+
+/**
+ * Servers for the NAT test, chosen from those that answered on their own; null while results are still coming in.
+ * Once `late`, any two answering servers will do: on a network where a whole group is unreachable,
+ * waiting for every one of its servers to time out would take most of a minute.
+ */
+function pickNatHosts(states: State[], late: boolean): string[] | null {
+  const picked: string[] = []
+  const spare: string[] = []
+  let waiting = false
+  for (const group of NAT_HOSTS) {
+    const st = group.map((h) => states[SERVERS.findIndex((s) => s.host === h)])
+    const ok = group.filter((_, i) => {
+      const s = st[i]
+      return s.status === 'ok' && s.ips.some(isIPv4)
+    })
+    if (ok.length < 2 && st.some((s) => s.status === 'pending')) waiting = true
+    picked.push(...ok.slice(0, 2))
+    spare.push(...ok.slice(2))
+  }
+  const hosts = [...picked, ...spare].slice(0, 4)
+  return waiting && !(late && hosts.length >= 2) ? null : hosts
+}
+
+/** Whether the NAT gives one public port to every destination (cone) or a new one each time (symmetric). */
+function NatCard({ states }: { states: State[] }) {
+  const { t } = useI18n()
+  const [hosts, setHosts] = useState<string[] | null>(null)
+  const [res, setRes] = useState<{ n: number; verdict: NatVerdict } | null>(null)
+
+  const [late, setLate] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 8000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (hosts) return
+    const picked = pickNatHosts(states, late)
+    if (picked) setHosts(picked)
+  }, [states, hosts, late])
+
+  useEffect(() => {
+    if (!hosts) return
+    if (hosts.length < 2) {
+      setRes({ n: hosts.length, verdict: { kind: 'blocked' } })
+      return
+    }
+    let stop = false
+    probeMappings(hosts)
+      .then(classifyNat, (): NatVerdict => ({ kind: 'blocked' }))
+      .then((verdict) => {
+        if (!stop) setRes({ n: hosts.length, verdict })
+      })
+    return () => {
+      stop = true
+    }
+  }, [hosts])
+
+  let out: { level: Level; badge: string; text: string } | null = null
+  if (res) {
+    const { n, verdict: v } = res
+    if (v.kind === 'cone') out = { level: 'ok', badge: t('stun.nat.badge.cone'), text: t('stun.nat.cone', { n, addr: `${v.ip}:${v.port}` }) }
+    else if (v.kind === 'symmetric') out = { level: 'warn', badge: t('stun.nat.badge.symmetric'), text: t('stun.nat.symmetric', { n, ip: v.ip, ports: v.ports.join(', ') }) }
+    else if (v.kind === 'multi') out = { level: 'warn', badge: t('stun.nat.badge.multi'), text: t('stun.nat.multi', { ips: ipList(v.ips) }) }
+    else if (v.kind === 'open') out = { level: 'ok', badge: t('stun.nat.badge.open'), text: t('stun.nat.open', { ip: v.ip }) }
+    else out = { level: 'info', badge: t('stun.nat.badge.unknown'), text: t(n === 1 ? 'stun.nat.few' : 'stun.nat.blocked') }
+  }
+
+  return (
+    <Card className="mb-4 p-5">
+      <h2 className="mb-3 text-base font-semibold">{t('stun.nat.title')}</h2>
+      <CheckRow title={t('stun.nat.label')} level={out?.level} badge={out?.badge}>
+        {out ? out.text : <Skeleton w="14rem" />}
+      </CheckRow>
+      <p className="mt-3 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">{t('stun.nat.note')}</p>
+    </Card>
+  )
+}
+
 function GeoCell({ ip }: { ip: string }) {
   const { data, loading, error } = useGeo(ip)
   if (loading) return <Skeleton w="10rem" />
@@ -198,6 +284,7 @@ export default function Stun() {
       <PageHeader title={t('nav.stun.title')}>{t('stun.desc')}</PageHeader>
       {!supported && <p className="mb-3 text-sm text-red-500">{t('stun.unsupported')}</p>}
       <PrivacyCard supported={supported} />
+      {supported && <NatCard states={states} />}
       <Table head={[{ label: t('col.stunServer'), minW: 240 }, { label: '', minW: 140 }, { label: t('col.ip'), minW: 160 }, { label: t('col.geo'), minW: 280 }]}>
         {SERVERS.map((s, i) => {
           const st = states[i]
