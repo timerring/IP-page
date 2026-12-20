@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LOCALES, useI18n, type Key, type Locale } from '../i18n'
+import InstallButton from './InstallButton'
 import { cx } from './ui'
 
 type NavItem = { to: string; label: Key; title: Key }
@@ -84,13 +85,14 @@ function Nav() {
           </div>
           <button
             type="button"
-            className="flex flex-1 items-center justify-between rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
+            className="flex min-w-0 flex-1 items-center justify-between gap-1 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
           >
-            <span>{current ? t(current.label) : t('nav.menu')}</span>
-            <svg viewBox="0 0 24 24" className={cx('size-4 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            <span className="truncate">{current ? t(current.label) : t('nav.menu')}</span>
+            <svg viewBox="0 0 24 24" className={cx('size-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
           </button>
+          <InstallButton />
           <LanguageSelect />
         </div>
         {open && (
