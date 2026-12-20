@@ -18,6 +18,7 @@ const AdBlock = lazy(() => import('./pages/AdBlock'))
 const Fingerprint = lazy(() => import('./pages/Fingerprint'))
 const Latency = lazy(() => import('./pages/Latency'))
 const MacLookup = lazy(() => import('./pages/MacLookup'))
+const Outages = lazy(() => import('./pages/Outages'))
 const SpeedTest = lazy(() => import('./pages/SpeedTest'))
 const Persona = lazy(() => import('./pages/Persona'))
 const ConnSecurity = lazy(() => import('./pages/ConnSecurity'))
@@ -58,6 +59,7 @@ export default function App() {
             <Route path="connection-security" element={<ConnSecurity />} />
             <Route path="latency" element={<Latency />} />
             <Route path="speed-test" element={<SpeedTest />} />
+            <Route path="outages" element={<Outages />} />
             <Route path="*" element={<NotFound />} />
           </Route>
       </Routes>
