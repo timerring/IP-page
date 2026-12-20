@@ -3,21 +3,29 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LOCALES, useI18n, type Key, type Locale } from '../i18n'
 import { cx } from './ui'
 
-const NAV: Array<{ to: string; label: Key; title: Key }> = [
-  { to: '/', label: 'nav.home', title: 'nav.home.title' },
-  { to: '/split-tunnel', label: 'nav.split', title: 'nav.split.title' },
-  { to: '/multi', label: 'nav.multi', title: 'nav.multi.title' },
-  { to: '/cdn-node-lookup', label: 'nav.cdn', title: 'nav.cdn.title' },
-  { to: '/dns-exit-lookup', label: 'nav.dns', title: 'nav.dns.title' },
-  { to: '/dns-compare', label: 'nav.dnsCmp', title: 'nav.dnsCmp.title' },
-  { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
-  { to: '/query', label: 'nav.query', title: 'nav.query.title' },
-  { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
-  { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
-  { to: '/adblock-test', label: 'nav.adblock', title: 'nav.adblock.title' },
-  { to: '/fingerprint', label: 'nav.fp', title: 'nav.fp.title' },
-  { to: '/latency', label: 'nav.latency', title: 'nav.latency.title' },
+type NavItem = { to: string; label: Key; title: Key }
+
+/** Two fixed rows on desktop: connection self-checks first, detection & lookup tools second */
+const NAV_ROWS: NavItem[][] = [
+  [
+    { to: '/', label: 'nav.home', title: 'nav.home.title' },
+    { to: '/split-tunnel', label: 'nav.split', title: 'nav.split.title' },
+    { to: '/multi', label: 'nav.multi', title: 'nav.multi.title' },
+    { to: '/cdn-node-lookup', label: 'nav.cdn', title: 'nav.cdn.title' },
+    { to: '/dns-exit-lookup', label: 'nav.dns', title: 'nav.dns.title' },
+    { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
+    { to: '/latency', label: 'nav.latency', title: 'nav.latency.title' },
+  ],
+  [
+    { to: '/adblock-test', label: 'nav.adblock', title: 'nav.adblock.title' },
+    { to: '/fingerprint', label: 'nav.fp', title: 'nav.fp.title' },
+    { to: '/dns-compare', label: 'nav.dnsCmp', title: 'nav.dnsCmp.title' },
+    { to: '/query', label: 'nav.query', title: 'nav.query.title' },
+    { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
+    { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
+  ],
 ]
+const NAV = NAV_ROWS.flat()
 
 function LanguageSelect() {
   const { locale, setLocale, t } = useI18n()
@@ -60,11 +68,15 @@ function Nav() {
     <nav className="sticky top-0 z-20 px-4 pt-4" role="navigation">
       <div className="mx-auto max-w-6xl rounded-2xl border border-gray-200 bg-white/85 px-2 py-1.5 shadow-sm backdrop-blur">
         <div className="flex items-center gap-1">
-          <div className="hidden flex-1 flex-wrap items-center gap-0.5 lg:flex">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end className={linkCls}>
-                {t(n.label)}
-              </NavLink>
+          <div className="hidden flex-1 flex-col gap-0.5 lg:flex">
+            {NAV_ROWS.map((row, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-0.5">
+                {row.map((n) => (
+                  <NavLink key={n.to} to={n.to} end className={linkCls}>
+                    {t(n.label)}
+                  </NavLink>
+                ))}
+              </div>
             ))}
           </div>
           <button
@@ -80,10 +92,14 @@ function Nav() {
         </div>
         {open && (
           <div className="flex flex-col gap-0.5 border-t border-gray-100 pt-1.5 pb-1 lg:hidden">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end className={linkCls}>
-                {t(n.label)}
-              </NavLink>
+            {NAV_ROWS.map((row, i) => (
+              <div key={i} className={cx('flex flex-col gap-0.5', i > 0 && 'mt-1 border-t border-gray-100 pt-1.5')}>
+                {row.map((n) => (
+                  <NavLink key={n.to} to={n.to} end className={linkCls}>
+                    {t(n.label)}
+                  </NavLink>
+                ))}
+              </div>
             ))}
           </div>
         )}
