@@ -20,6 +20,7 @@ const NAV_ROWS: NavItem[][] = [
   [
     { to: '/adblock-test', label: 'nav.adblock', title: 'nav.adblock.title' },
     { to: '/fingerprint', label: 'nav.fp', title: 'nav.fp.title' },
+    { to: '/persona', label: 'nav.persona', title: 'nav.persona.title' },
     { to: '/dns-compare', label: 'nav.dnsCmp', title: 'nav.dnsCmp.title' },
     { to: '/query', label: 'nav.query', title: 'nav.query.title' },
     { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
