@@ -23,6 +23,7 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/query', label: 'nav.query', title: 'nav.query.title' },
     { to: '/whois', label: 'nav.whois', title: 'nav.whois.title' },
     { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
+    { to: '/mac-lookup', label: 'nav.mac', title: 'nav.mac.title' },
   ],
 ]
 const NAV = NAV_ROWS.flat()
