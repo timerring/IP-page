@@ -1,10 +1,10 @@
 import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, ErrorText, Flag, PageHeader, Skeleton, td } from '../components/ui'
+import { Card, ErrorText, Flag, PageHeader, Skeleton, cx, td } from '../components/ui'
 import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
 import { isIP, isIPv6 } from '../lib/ip'
-import { fetchJson } from '../lib/net'
+import { fetchJson, fetchWithTimeout } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
 
 const AsnInfo = lazy(() => import('../components/AsnInfo'))
@@ -17,7 +17,29 @@ interface Row {
   asn?: string
   asOrg?: string
   isp?: string
+  flags?: Flags
 }
+
+/**
+ * What a provider itself says about the address. `undefined` means the provider has no such field,
+ * which is not the same as "no": the table shows a dash for it.
+ */
+interface Flags {
+  hosting?: boolean
+  vpn?: boolean
+  proxy?: boolean
+  tor?: boolean
+  /** The provider's own combined "proxy, VPN or Tor" flag */
+  anon?: boolean
+  mobile?: boolean
+  /** The provider's own 0-100 risk score */
+  score?: number
+  extra?: Label[]
+}
+
+const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const labels = (...l: Array<Label | false | null | undefined | ''>) => l.filter(Boolean) as Label[]
 
 type J = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 const asn = (v: unknown) => (v == null || v === '' ? undefined : String(v).toUpperCase().startsWith('AS') ? String(v) : `AS${v}`)
@@ -25,6 +47,8 @@ const asn = (v: unknown) => (v == null || v === '' ? undefined : String(v).toUpp
 interface Provider {
   name: string
   note?: Key
+  /** Set on providers that return type / risk flags: a sentence on how this provider reports them */
+  how?: Key
   run: (ip: string) => Promise<Row>
 }
 
@@ -40,9 +64,14 @@ const ONLINE: Provider[] = [
   },
   {
     name: 'IPQuery.io',
+    how: 'risk.how.ipquery',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://api.ipquery.io/${enc(ip)}`)
-      return { cc: d.location?.country_code, country: d.location?.country, region: d.location?.state, city: d.location?.city, asn: asn(d.isp?.asn), asOrg: d.isp?.org, isp: d.isp?.isp }
+      const r = d.risk
+      return {
+        cc: d.location?.country_code, country: d.location?.country, region: d.location?.state, city: d.location?.city, asn: asn(d.isp?.asn), asOrg: d.isp?.org, isp: d.isp?.isp,
+        flags: r && { hosting: bool(r.is_datacenter), vpn: bool(r.is_vpn), proxy: bool(r.is_proxy), tor: bool(r.is_tor), mobile: bool(r.is_mobile), score: num(r.risk_score) },
+      }
     },
   },
   {
@@ -55,10 +84,15 @@ const ONLINE: Provider[] = [
   {
     name: 'IP-API.com',
     note: 'query.proxied',
+    how: 'risk.how.ipapi',
     run: async (ip) => {
       const d = await fetchJson<J>(`/api/lookup?provider=ip-api&ip=${enc(ip)}`)
       if (d.status !== 'success') throw new Error(d.message || 'Lookup failed')
-      return { cc: d.countryCode, country: d.country, region: d.regionName, city: d.city, asn: d.as?.split(' ')[0], asOrg: d.asname || d.as?.split(' ').slice(1).join(' '), isp: d.isp }
+      return {
+        cc: d.countryCode, country: d.country, region: d.regionName, city: d.city, asn: d.as?.split(' ')[0], asOrg: d.asname || d.as?.split(' ').slice(1).join(' '), isp: d.isp,
+        // ip-api 的 proxy 是「代理 / VPN / Tor 出口」合在一起的一个标记，所以归到 anon 列
+        flags: { hosting: bool(d.hosting), anon: bool(d.proxy), mobile: bool(d.mobile) },
+      }
     },
   },
   {
@@ -87,9 +121,22 @@ const ONLINE: Provider[] = [
   },
   {
     name: 'IPLocate.io',
+    how: 'risk.how.iplocate',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://www.iplocate.io/api/lookup/${enc(ip)}`)
-      return { cc: d.country_code, country: d.country, region: d.subdivision, city: d.city, asn: d.asn?.asn, asOrg: d.asn?.name, isp: d.company?.name }
+      const p = d.privacy
+      return {
+        cc: d.country_code, country: d.country, region: d.subdivision, city: d.city, asn: d.asn?.asn, asOrg: d.asn?.name, isp: d.company?.name,
+        flags: p && {
+          hosting: bool(p.is_hosting), vpn: bool(p.is_vpn), proxy: bool(p.is_proxy), tor: bool(p.is_tor), anon: bool(p.is_anonymous),
+          extra: labels(
+            p.is_abuser === true && ['risk.x.abuser'],
+            p.is_icloud_relay === true && ['risk.x.relay'],
+            d.hosting?.provider && ['risk.x.hostedBy', { name: String(d.hosting.provider) }],
+            d.asn?.type && ['risk.x.netType', { type: String(d.asn.type) }],
+          ),
+        },
+      }
     },
   },
   {
@@ -108,9 +155,10 @@ const ONLINE: Provider[] = [
   },
   {
     name: 'FreeIPAPI',
+    how: 'risk.how.freeipapi',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://free.freeipapi.com/api/json/${enc(ip)}`)
-      return { cc: d.countryCode, country: d.countryName, region: d.regionName, city: d.cityName, asn: asn(d.asn), asOrg: d.asnOrganization }
+      return { cc: d.countryCode, country: d.countryName, region: d.regionName, city: d.cityName, asn: asn(d.asn), asOrg: d.asnOrganization, flags: { proxy: bool(d.isProxy) } }
     },
   },
   {
@@ -120,6 +168,66 @@ const ONLINE: Provider[] = [
       return { cc: d.country_code, country: d.country, region: d.region, city: d.city }
     },
   },
+]
+
+/** The lookup table and the flags table read the same response, so each provider is asked only once per IP */
+const pending = new Map<string, Promise<Row>>()
+function lookup(p: Provider, ip: string): Promise<Row> {
+  const key = `${p.name}|${ip}`
+  let job = pending.get(key)
+  if (!job) {
+    if (pending.size > 200) pending.clear()
+    job = p.run(ip)
+    job.catch(() => pending.delete(key))
+    pending.set(key, job)
+  }
+  return job
+}
+
+interface FlagSource {
+  name: string
+  note?: Key
+  how: Key
+  flags: (ip: string) => Promise<Flags | undefined>
+}
+
+/** Providers that only answer the type question and have no row in the geolocation table */
+const FLAG_ONLY: FlagSource[] = [
+  {
+    name: 'IPDetective',
+    how: 'risk.how.ipdetective',
+    flags: async (ip) => {
+      const d = await fetchJson<J>(`https://api.ipdetective.io/ip/${enc(ip)}?info=true`)
+      const type = typeof d.type === 'string' ? d.type.toLowerCase() : ''
+      // 它只给一个类型，所以只标出对应的那一列，其余列留空而不是写「否」
+      return {
+        hosting: type === 'datacenter' || undefined,
+        vpn: type === 'vpn' || undefined,
+        proxy: type === 'proxy' || undefined,
+        tor: type === 'tor' || undefined,
+        extra: labels(d.bot === true && ['risk.x.bot'], type && ['risk.x.type', { type }]),
+      }
+    },
+  },
+  {
+    name: 'Tor Project',
+    how: 'risk.how.tor',
+    flags: async (ip) => {
+      const d = await fetchJson<J>(`https://onionoo.torproject.org/details?search=${enc(ip)}&fields=nickname,or_addresses,exit_addresses,flags&limit=20`)
+      // search 是前缀匹配，这里只留地址完全相同的中继
+      const want = ip.toLowerCase()
+      const bare = (a: string) => a.replace(/^\[(.*)\]:\d+$/, '$1').replace(/^([\d.]+):\d+$/, '$1').toLowerCase()
+      const relays = ((d.relays ?? []) as J[]).filter((r) => [...(r.or_addresses ?? []), ...(r.exit_addresses ?? [])].some((a: string) => bare(a) === want))
+      if (!relays.length) return { tor: false }
+      const exit = relays.some((r) => r.flags?.includes('Exit') || r.exit_addresses?.some((a: string) => bare(a) === want))
+      return { tor: true, extra: labels([exit ? 'risk.x.torExit' : 'risk.x.torRelay'], ['risk.x.nickname', { name: relays.map((r) => r.nickname).filter(Boolean).join(', ') }]) }
+    },
+  },
+]
+
+const FLAG_SOURCES: FlagSource[] = [
+  ...ONLINE.filter((p) => p.how).map((p) => ({ name: p.name, note: p.note, how: p.how!, flags: (ip: string) => lookup(p, ip).then((r) => r.flags) })),
+  ...FLAG_ONLY,
 ]
 
 const OFFLINE: Array<{ name: string; db: MmdbName; size: Label }> = [
@@ -157,12 +265,219 @@ function Cells({ row }: { row?: Row }) {
 
 function OnlineRow({ p, ip }: { p: Provider; ip: string }) {
   const { t } = useI18n()
-  const { data, error, loading } = useAsync(() => p.run(ip), [ip])
+  const { data, error, loading } = useAsync(() => lookup(p, ip), [ip])
   return (
     <tr className="hover:bg-gray-50">
       <td className={`${td} font-medium`} title={p.note && t(p.note)}>{p.name}</td>
       {loading ? <Cells /> : error ? <td colSpan={COLS.length} className={td}><ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText></td> : <Cells row={data} />}
     </tr>
+  )
+}
+
+const FLAG_COLS: Array<[keyof Flags & ('hosting' | 'vpn' | 'proxy' | 'tor' | 'anon' | 'mobile'), Label, Key?]> = [
+  ['hosting', ['risk.col.hosting']],
+  ['vpn', 'VPN'],
+  ['proxy', ['risk.col.proxy']],
+  ['tor', 'Tor'],
+  ['anon', ['risk.col.anon'], 'risk.col.anonHint'],
+  ['mobile', ['risk.col.mobile']],
+]
+/** Flag columns plus the score and "other" columns */
+const FLAG_SPAN = FLAG_COLS.length + 2
+
+function Dash({ title }: { title?: string }) {
+  return <span className="text-gray-300" title={title}>—</span>
+}
+
+function FlagCell({ v }: { v: boolean | undefined }) {
+  const { t } = useI18n()
+  if (v === undefined) return <Dash title={t('risk.na')} />
+  return (
+    <span className={cx('inline-flex rounded-full px-2 py-0.5 text-xs leading-4 font-medium ring-1 ring-inset', v ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-gray-50 text-gray-500 ring-gray-200')}>
+      {t(v ? 'risk.yes' : 'risk.no')}
+    </span>
+  )
+}
+
+function FlagRow({ p, ip }: { p: FlagSource; ip: string }) {
+  const { t, label } = useI18n()
+  const { data: f, error, loading } = useAsync(() => p.flags(ip), [ip])
+  return (
+    <tr className="hover:bg-gray-50">
+      <td className={`${td} font-medium`} title={p.note && t(p.note)}>{p.name}</td>
+      {loading ? (
+        Array.from({ length: FLAG_SPAN }, (_, i) => <td key={i} className={td}><Skeleton w="2.5rem" /></td>)
+      ) : error ? (
+        <td colSpan={FLAG_SPAN} className={td}><ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText></td>
+      ) : !f ? (
+        <td colSpan={FLAG_SPAN} className={`${td} text-xs text-gray-400`}>{t('risk.noData')}</td>
+      ) : (
+        <>
+          {FLAG_COLS.map(([k]) => <td key={k} className={td}><FlagCell v={f[k]} /></td>)}
+          <td className={`${td} tabular-nums`}>{f.score == null ? <Dash title={t('risk.na')} /> : <>{f.score}<span className="text-gray-400"> / 100</span></>}</td>
+          <td className="px-4 py-2.5 align-middle">
+            {f.extra?.length ? (
+              <div className="flex min-w-48 flex-wrap gap-1">
+                {f.extra.map((l, i) => <span key={i} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">{label(l)}</span>)}
+              </div>
+            ) : (
+              <Dash />
+            )}
+          </td>
+        </>
+      )}
+    </tr>
+  )
+}
+
+function FlagsCard({ ip }: { ip: string }) {
+  const { t, label } = useI18n()
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-4">
+        <h2 className="text-base font-semibold">{t('risk.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('risk.desc')}</p>
+      </div>
+      <div className="overflow-x-auto border-t border-gray-200">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 bg-gray-50 text-left">
+              <th className="px-4 py-2.5 font-semibold" style={{ minWidth: 150 }}>{t('col.provider')}</th>
+              {FLAG_COLS.map(([k, l, hint]) => (
+                <th key={k} className="px-4 py-2.5 font-semibold whitespace-nowrap" title={hint && t(hint)}>
+                  {label(l)}
+                  {hint && <span className="ml-0.5 cursor-help text-gray-400">*</span>}
+                </th>
+              ))}
+              <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('risk.col.score')}</th>
+              <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('risk.col.extra')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {FLAG_SOURCES.map((p) => <FlagRow key={`${p.name}-${ip}`} p={p} ip={ip} />)}
+          </tbody>
+        </table>
+      </div>
+      <div className="border-t border-gray-200 p-5">
+        <p className="text-xs text-gray-500">* {t('risk.col.anon')}: {t('risk.col.anonHint')}</p>
+        <h3 className="mt-4 text-sm font-semibold">{t('risk.how.title')}</h3>
+        <dl className="mt-2 space-y-2 text-sm leading-relaxed">
+          {FLAG_SOURCES.map((p) => (
+            <div key={p.name} className="sm:flex sm:gap-3">
+              <dt className="shrink-0 font-medium sm:w-32">{p.name}</dt>
+              <dd className="text-gray-600">{t(p.how)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Card>
+  )
+}
+
+/** Abuse reports and exposure: a different question from the address type, so it gets its own table */
+const REP_SOURCES: Array<{ name: string; how: Key; run: (ip: string) => Promise<Label[]> }> = [
+  {
+    name: 'StopForumSpam',
+    how: 'rep.how.sfs',
+    run: async (ip) => {
+      const d = await fetchJson<J>(`https://api.stopforumspam.org/api?ip=${enc(ip)}&json`)
+      const r = d.ip
+      if (!d.success || !r) throw new Error(String(d.error ?? 'Lookup failed'))
+      return labels(
+        r.appears ? ['rep.sfs.reports', { n: r.frequency ?? 0 }] : null,
+        r.appears && r.lastseen && ['rep.sfs.last', { date: String(r.lastseen).slice(0, 10) }],
+        r.appears && num(r.confidence) != null && ['rep.sfs.conf', { n: Math.round(r.confidence) }],
+        r.torexit ? ['rep.sfs.tor'] : null,
+      )
+    },
+  },
+  {
+    name: 'AlienVault OTX',
+    how: 'rep.how.otx',
+    run: async (ip) => {
+      const d = await fetchJson<J>(`https://otx.alienvault.com/api/v1/indicators/${isIPv6(ip) ? 'IPv6' : 'IPv4'}/${enc(ip)}/general`, { timeout: 20000 })
+      const n = num(d.pulse_info?.count) ?? 0
+      return labels(n > 0 && ['rep.otx.pulses', { n }])
+    },
+  },
+  {
+    name: 'Shodan InternetDB',
+    how: 'rep.how.shodan',
+    run: async (ip) => {
+      const res = await fetchWithTimeout(`https://internetdb.shodan.io/${enc(ip)}`)
+      if (res.status === 404) return [] // 404 = 扫描里没有这个地址的记录
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const d = (await res.json()) as J
+      const list = (v: unknown, max: number) => {
+        const a = Array.isArray(v) ? v.map(String) : []
+        return a.length > max ? `${a.slice(0, max).join(', ')} +${a.length - max}` : a.join(', ')
+      }
+      return labels(
+        d.ports?.length && ['rep.shodan.ports', { list: list(d.ports, 20) }],
+        d.tags?.length && ['rep.shodan.tags', { list: list(d.tags, 12) }],
+        d.hostnames?.length && ['rep.shodan.hosts', { list: list(d.hostnames, 4) }],
+        d.vulns?.length && ['rep.shodan.vulns', { n: d.vulns.length }],
+      )
+    },
+  },
+]
+
+function RepRow({ p, ip }: { p: (typeof REP_SOURCES)[number]; ip: string }) {
+  const { t, label } = useI18n()
+  const { data, error, loading } = useAsync(() => p.run(ip), [ip])
+  return (
+    <tr className="hover:bg-gray-50">
+      <td className={`${td} font-medium`}>{p.name}</td>
+      <td className="px-4 py-2.5 align-middle">
+        {loading ? (
+          <Skeleton w="12rem" />
+        ) : error ? (
+          <ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText>
+        ) : data?.length ? (
+          <div className="flex flex-wrap gap-1">
+            {data.map((l, i) => <span key={i} className="rounded bg-amber-50 px-1.5 py-0.5 text-xs break-all text-amber-800">{label(l)}</span>)}
+          </div>
+        ) : (
+          <span className="text-gray-400">{t('rep.none')}</span>
+        )}
+      </td>
+    </tr>
+  )
+}
+
+function RepCard({ ip }: { ip: string }) {
+  const { t } = useI18n()
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-4">
+        <h2 className="text-base font-semibold">{t('rep.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('rep.desc')}</p>
+      </div>
+      <div className="overflow-x-auto border-t border-gray-200">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 bg-gray-50 text-left">
+              <th className="px-4 py-2.5 font-semibold" style={{ width: 190 }}>{t('col.provider')}</th>
+              <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('rep.col.result')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {REP_SOURCES.map((p) => <RepRow key={`${p.name}-${ip}`} p={p} ip={ip} />)}
+          </tbody>
+        </table>
+      </div>
+      <div className="border-t border-gray-200 p-5">
+        <h3 className="text-sm font-semibold">{t('risk.how.title')}</h3>
+        <dl className="mt-2 space-y-2 text-sm leading-relaxed">
+          {REP_SOURCES.map((p) => (
+            <div key={p.name} className="sm:flex sm:gap-3">
+              <dt className="shrink-0 font-medium sm:w-36">{p.name}</dt>
+              <dd className="text-gray-600">{t(p.how)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Card>
   )
 }
 
@@ -267,6 +582,9 @@ export default function Query() {
           </table>
         </div>
       </Card>
+
+      {valid && <FlagsCard key={ip} ip={ip} />}
+      {valid && <RepCard key={`rep-${ip}`} ip={ip} />}
 
       {valid && (
         <Card className="mt-4 p-5">
