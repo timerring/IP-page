@@ -257,3 +257,44 @@ export function buildTopology(origin: string, paths: string[][], maxNodes = 18):
   })
   return { nodes, edges, paths: paths.length, used, fallback }
 }
+
+export interface AsNeighbour {
+  asn: string
+  /** left: seen between this AS and the collectors' core (upstream side); right: behind this AS (downstream side) */
+  type: 'left' | 'right' | 'uncertain'
+  power: number
+}
+export interface AsNeighbours {
+  counts: { left: number; right: number; uncertain: number }
+  list: AsNeighbour[]
+}
+/** Networks seen next to an AS in the BGP paths collected by RIPE RIS */
+export async function asNeighbours(asn: string, signal?: AbortSignal): Promise<AsNeighbours> {
+  const d = await ripe<{
+    neighbour_counts?: { left?: number; right?: number; uncertain?: number }
+    neighbours?: Array<{ asn: number; type: AsNeighbour['type']; power: number }>
+  }>('asn-neighbours', `AS${asn}`, signal, 30000)
+  const c = d.neighbour_counts ?? {}
+  return {
+    counts: { left: c.left ?? 0, right: c.right ?? 0, uncertain: c.uncertain ?? 0 },
+    list: (d.neighbours ?? []).map((n) => ({ asn: String(n.asn), type: n.type, power: n.power })).sort((a, b) => b.power - a.power),
+  }
+}
+
+/** Prefixes an AS currently originates, as seen by RIPE RIS (no RPKI state) */
+export async function announcedPrefixes(asn: string, signal?: AbortSignal): Promise<string[]> {
+  // Two weeks back by default; a short window keeps withdrawn prefixes out
+  const d = await ripe<{ prefixes?: Array<{ prefix: string; timelines?: Array<{ endtime: string }> }>; query_endtime?: string }>(
+    'announced-prefixes',
+    `AS${asn}`,
+    signal,
+    30000,
+  )
+  const end = d.query_endtime ? Date.parse(d.query_endtime + 'Z') : Date.now()
+  return (d.prefixes ?? [])
+    .filter((p) => {
+      const last = p.timelines?.[p.timelines.length - 1]?.endtime
+      return !last || end - Date.parse(last + 'Z') < 2 * 864e5
+    })
+    .map((p) => p.prefix)
+}
