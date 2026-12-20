@@ -113,6 +113,12 @@ const en = {
   'home.info2': 'On the right, "China" sources show the exit you use for sites in mainland China and "Global" sources the exit for overseas sites; if they differ, split routing is most likely enabled.',
   'home.info3': 'The connectivity test below measures HTTPS requests made by the browser (including DNS and TLS handshake), not ICMP ping. Turn on "Hide IP" before sharing a screenshot.',
   'home.pingFail': 'Fail',
+  'home.cli.title': 'Command line',
+  'home.cli.desc': 'Get your IP address from a terminal with curl.',
+  'home.cli.default': 'Default exit',
+  'home.cli.v4': 'IPv4 only',
+  'home.cli.v6': 'IPv6 only',
+  'home.cli.geo': 'With location (JSON)',
 
   // split tunnel
   'split.desc': 'If you use a split tunnel VPN or a layer-4 split-routing proxy, this tool shows which exit IP you use when visiting different websites, so you can test your routing rules',

@@ -105,6 +105,12 @@ const fr: Messages = {
   'home.info2': 'À droite, les sources « Chine » indiquent la sortie utilisée pour les sites de Chine continentale et les sources « Monde » celle utilisée pour les sites étrangers ; si elles diffèrent, le routage séparé est très probablement activé.',
   'home.info3': 'Le test de connectivité ci-dessous mesure des requêtes HTTPS effectuées par le navigateur (y compris DNS et négociation TLS), et non un ping ICMP. Activez « Masquer l\'IP » avant de partager une capture d\'écran.',
   'home.pingFail': 'Échec',
+  'home.cli.title': 'Ligne de commande',
+  'home.cli.desc': 'Obtenez votre adresse IP depuis un terminal avec curl.',
+  'home.cli.default': 'Sortie par défaut',
+  'home.cli.v4': 'IPv4 uniquement',
+  'home.cli.v6': 'IPv6 uniquement',
+  'home.cli.geo': 'Avec localisation (JSON)',
 
   'split.desc': 'Si vous utilisez un VPN avec split tunneling ou un proxy de routage séparé de couche 4, cet outil indique l\'IP de sortie utilisée pour chaque site web, afin de tester vos règles de routage',
   'split.found': '{n} IP de sortie trouvées',

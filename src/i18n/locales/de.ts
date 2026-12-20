@@ -105,6 +105,12 @@ const de: Messages = {
   'home.info2': 'Rechts zeigen die Quellen „China“ den Exit, den Sie für Websites in Festlandchina nutzen, und die Quellen „Global“ den Exit für ausländische Websites; unterscheiden sie sich, ist sehr wahrscheinlich Split-Routing aktiv.',
   'home.info3': 'Der Konnektivitätstest unten misst vom Browser gesendete HTTPS-Anfragen (inklusive DNS und TLS-Handshake), keinen ICMP-Ping. Aktivieren Sie „IP ausblenden“, bevor Sie einen Screenshot teilen.',
   'home.pingFail': 'Fehler',
+  'home.cli.title': 'Kommandozeile',
+  'home.cli.desc': 'Ermittle deine IP-Adresse im Terminal mit curl.',
+  'home.cli.default': 'Standardausgang',
+  'home.cli.v4': 'Nur IPv4',
+  'home.cli.v6': 'Nur IPv6',
+  'home.cli.geo': 'Mit Standort (JSON)',
 
   'split.desc': 'Wenn Sie ein Split-Tunnel-VPN oder einen Layer-4-Split-Routing-Proxy verwenden, zeigt dieses Tool, welche Exit-IP Sie beim Aufruf verschiedener Websites nutzen, damit Sie Ihre Routing-Regeln testen können',
   'split.found': '{n} Exit-IPs gefunden',
