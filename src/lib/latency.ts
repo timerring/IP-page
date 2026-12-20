@@ -3,10 +3,9 @@ import { sleep } from './net'
 export type Continent = 'AF' | 'AS' | 'EU' | 'NA' | 'OC' | 'SA'
 export const CONTINENTS: Continent[] = ['AS', 'EU', 'NA', 'SA', 'OC', 'AF']
 
-export type Source = 'globalping' | 'checkhost'
 export type Proto = 'icmp' | 'tcp'
 
-/** One probe's result, normalized across providers */
+/** One probe's result */
 export interface Row {
   key: string
   cc: string
@@ -169,59 +168,6 @@ export async function runGlobalping(o: RunOptions): Promise<void> {
     o.onRows(m.results.map(gpRow))
     if (m.status !== 'in-progress') return
   }
-}
-
-// ---------- Check-Host fallback ----------
-
-interface ChRow {
-  node: string
-  cc: string
-  city: string
-  asn: string
-  status: 'ok' | 'failed'
-  address?: string
-  min?: number
-  avg?: number
-  max?: number
-  loss?: number
-  error?: string
-}
-
-/** Continent of the countries check-host.net has nodes in (it does not report it) */
-const CONTINENT_OF: Record<string, Continent> = Object.fromEntries(
-  (
-    [
-      ['AS', 'AE AM AZ CN GE HK ID IL IN IR JP KR KZ MY PH SG TH TR TW UZ VN'],
-      ['EU', 'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LT LU LV MD NL NO PL PT RO RS RU SE SI SK UA'],
-      ['NA', 'CA MX US'],
-      ['SA', 'AR BR CL CO PE'],
-      ['OC', 'AU NZ'],
-      ['AF', 'EG KE NG ZA'],
-    ] as const
-  ).flatMap(([c, list]) => list.split(' ').map((cc) => [cc, c])),
-)
-
-export async function runCheckHost(o: Pick<RunOptions, 'target' | 'proto' | 'port' | 'signal' | 'onRows'>): Promise<void> {
-  const q = new URLSearchParams({ host: o.target, type: o.proto === 'tcp' ? 'tcp' : 'ping', port: String(o.port) })
-  const res = await fetch(`/api/checkhost?${q}`, { signal: o.signal })
-  const d = (await res.json().catch(() => ({}))) as { rows?: ChRow[]; error?: string }
-  if (!res.ok || !d.rows) throw new Error(d.error ?? `HTTP ${res.status}`)
-  o.onRows(
-    d.rows.map((r) => ({
-      key: r.node,
-      cc: r.cc,
-      city: r.city,
-      continent: CONTINENT_OF[r.cc],
-      asn: Number(r.asn.replace(/^AS/i, '')) || undefined,
-      status: r.status,
-      address: r.address,
-      min: r.min,
-      avg: r.avg,
-      max: r.max,
-      loss: r.loss,
-      error: r.error,
-    })),
-  )
 }
 
 // ---------- helpers ----------

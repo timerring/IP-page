@@ -13,21 +13,17 @@ import {
   latencyTone,
   median,
   normalizeTarget,
-  runCheckHost,
   runGlobalping,
   type Continent,
   type Preset,
   type Proto,
   type Quota,
   type Row,
-  type Source,
 } from '../lib/latency'
 import { fromIpSbFamily } from '../lib/sources'
 
 const EXAMPLES = ['cloudflare.com', 'google.com', 'baidu.com', 'github.com', '1.1.1.1', '8.8.8.8']
 const BUDGETS = [10, 20, 30, 50]
-type SourceChoice = 'auto' | Source
-type Notice = { kind: 'fallback'; reason: 'rateLimited' | 'network'; resetAt?: number } | { kind: 'error'; text: string } | null
 
 const minutesUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 60000))
 const fmt = (n: number | undefined) => (n == null ? '—' : n < 10 ? n.toFixed(1) : String(Math.round(n)))
@@ -125,7 +121,6 @@ export default function Latency() {
   const proto: Proto = params.get('proto') === 'tcp' ? 'tcp' : 'icmp'
   const port = Number(params.get('port')) || 443
   const custom = params.get('loc') ?? ''
-  const src = (['auto', 'globalping', 'checkhost'].includes(params.get('src') ?? '') ? params.get('src') : 'auto') as SourceChoice
 
   const [input, setInput] = useState(params.get('target') ?? '')
   const [customInput, setCustomInput] = useState(custom)
@@ -134,8 +129,7 @@ export default function Latency() {
   const [token, setToken] = usePersistentState('globalping-token', '')
   const [rows, setRows] = useState<Row[]>([])
   const [running, setRunning] = useState(false)
-  const [usedSource, setUsedSource] = useState<Source | null>(null)
-  const [notice, setNotice] = useState<Notice>(null)
+  const [error, setError] = useState<string | null>(null)
   const [quota, setQuota] = useState<Quota | undefined>()
   const [sort, setSort] = useState<'latency' | 'location'>('latency')
   const [nonce, setNonce] = useState(0)
@@ -184,36 +178,19 @@ export default function Latency() {
     const ctrl = new AbortController()
     const signal = ctrl.signal
     setRows([])
-    setNotice(null)
+    setError(null)
     setRunning(true)
 
-    const viaCheckHost = async (reason?: 'rateLimited' | 'network', resetAt?: number) => {
-      setUsedSource('checkhost')
-      if (reason) setNotice({ kind: 'fallback', reason, resetAt })
-      await runCheckHost({ target, proto, port, signal, onRows: setRows })
+    const describe = (e: unknown) => {
+      if (!(e instanceof GlobalpingError)) return t('lat.err.generic', { msg: e instanceof Error ? e.message : String(e) })
+      if (e.status === 429) return t('lat.err.rateLimited', { min: minutesUntil(e.resetAt ?? Date.now() + 3600e3) })
+      if (e.type === 'no_probes_found') return t('lat.err.noProbes')
+      if (e.type === 'validation_error') return t('lat.err.invalid', { msg: e.message })
+      return t('lat.err.generic', { msg: e.message })
     }
 
-    const run = async () => {
-      if (src === 'checkhost') return viaCheckHost()
-      setUsedSource('globalping')
-      try {
-        await runGlobalping({ target, proto, port, locations, token: token || undefined, signal, onRows: setRows, onQuota: setQuota })
-      } catch (e) {
-        if (signal.aborted) return
-        if (e instanceof GlobalpingError) {
-          if (e.status === 429 && src === 'auto') return viaCheckHost('rateLimited', e.resetAt)
-          if (e.status === 429) return setNotice({ kind: 'error', text: t('lat.err.rateLimited', { min: minutesUntil(e.resetAt ?? Date.now() + 3600e3) }) })
-          if (e.type === 'no_probes_found') return setNotice({ kind: 'error', text: t('lat.err.noProbes') })
-          if (e.type === 'validation_error') return setNotice({ kind: 'error', text: t('lat.err.invalid', { msg: e.message }) })
-          return setNotice({ kind: 'error', text: t('lat.err.generic', { msg: e.message }) })
-        }
-        if (src === 'auto') return viaCheckHost('network')
-        throw e
-      }
-    }
-
-    run()
-      .catch((e) => !signal.aborted && setNotice({ kind: 'error', text: t('lat.err.generic', { msg: e instanceof Error ? e.message : String(e) }) }))
+    runGlobalping({ target, proto, port, locations, token: token || undefined, signal, onRows: setRows, onQuota: setQuota })
+      .catch((e) => !signal.aborted && setError(describe(e)))
       .finally(() => !signal.aborted && setRunning(false))
     return () => ctrl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,7 +208,7 @@ export default function Latency() {
     )
   }, [rows, sort, region])
   const scale = Math.max(150, ...rows.map((r) => r.avg ?? 0))
-  const lowQuota = src !== 'checkhost' && quota != null && quota.remaining < estimate
+  const lowQuota = quota != null && quota.remaining < estimate
 
   return (
     <>
@@ -288,19 +265,10 @@ export default function Latency() {
               />
             </Field>
           )}
-          <Field label={t('lat.source')}>
-            <select value={src} onChange={(e) => update({ src: e.target.value === 'auto' ? null : e.target.value })} className={selectCls}>
-              {(['auto', 'globalping', 'checkhost'] as const).map((s) => (
-                <option key={s} value={s}>
-                  {t(`lat.source.${s}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {src !== 'checkhost' && <span className="text-xs text-gray-400">{t('lat.estimate', { n: estimate })}</span>}
+          <span className="text-xs text-gray-400">{t('lat.estimate', { n: estimate })}</span>
         </div>
 
-        {preset === 'custom' && src !== 'checkhost' && (
+        {preset === 'custom' && (
           <input
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
@@ -355,22 +323,14 @@ export default function Latency() {
         </div>
       </Card>
 
-      {notice && (
-        <p className={cx('mb-4 rounded-lg px-4 py-3 text-sm', notice.kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700')}>
-          {notice.kind === 'error'
-            ? notice.text
-            : t(`lat.fallback.${notice.reason}`, { min: minutesUntil(notice.resetAt ?? Date.now() + 3600e3) })}
-        </p>
-      )}
+      {error && <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {target && (rows.length > 0 || running) && (
         <>
           <Summary rows={rows} />
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
             <span>
-              {usedSource && <>{t('lat.via', { source: t(`lat.source.${usedSource}`) })} · </>}
               {rows.length ? t('lat.progress', { done, total: rows.length }) : t('lat.running')}
-              {usedSource === 'checkhost' && ` · ${t('lat.checkhostNote')}`}
             </span>
             <span className="flex items-center gap-2">
               {(['latency', 'location'] as const).map((s) => (
