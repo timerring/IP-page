@@ -18,6 +18,7 @@ const Fingerprint = lazy(() => import('./pages/Fingerprint'))
 const Latency = lazy(() => import('./pages/Latency'))
 const MacLookup = lazy(() => import('./pages/MacLookup'))
 const SpeedTest = lazy(() => import('./pages/SpeedTest'))
+const Persona = lazy(() => import('./pages/Persona'))
 
 function NotFound() {
   const { t } = useI18n()
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="whois" element={<Whois />} />
             <Route path="adblock-test" element={<AdBlock />} />
             <Route path="fingerprint" element={<Fingerprint />} />
+            <Route path="persona" element={<Persona />} />
             <Route path="latency" element={<Latency />} />
             <Route path="speed-test" element={<SpeedTest />} />
             <Route path="*" element={<NotFound />} />

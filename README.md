@@ -12,6 +12,7 @@
 | WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb） |
 | 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
+| 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |
 
 ## 命令行
 

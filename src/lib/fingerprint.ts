@@ -245,10 +245,10 @@ export const FONT_CANDIDATES = [
   'Adobe Garamond Pro', 'Open Sans', 'Lato', 'Montserrat',
 ]
 
-function detectFonts(): string[] {
+/** Which of the given fonts are installed, judged by whether text measures differently from the generic fallbacks. */
+export function probeFonts(candidates: readonly string[], text = 'mmmmmmmmmmlli WwMm 0123 你好汉字 あア 한'): string[] {
   const ctx = document.createElement('canvas').getContext('2d')
   if (!ctx) return []
-  const text = 'mmmmmmmmmmlli WwMm 0123 你好汉字 あア 한'
   const bases = ['monospace', 'sans-serif', 'serif'] as const
   const measure = (font: string) => {
     ctx.font = `72px ${font}`
@@ -256,8 +256,10 @@ function detectFonts(): string[] {
     return `${m.width}|${m.actualBoundingBoxAscent}|${m.actualBoundingBoxDescent}`
   }
   const base = bases.map((b) => measure(b))
-  return FONT_CANDIDATES.filter((f) => bases.some((b, i) => measure(`"${f}", ${b}`) !== base[i]))
+  return candidates.filter((f) => bases.some((b, i) => measure(`"${f}", ${b}`) !== base[i]))
 }
+
+const detectFonts = () => probeFonts(FONT_CANDIDATES)
 
 function fontsItem(): FpItem {
   const fonts = safe(detectFonts, [])
