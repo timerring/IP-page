@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import AsnDialog from '../components/AsnDialog'
 import { Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, Switch, Tag, cx, type TagKind } from '../components/ui'
 import { useI18n, type Label } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
@@ -63,6 +64,7 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
   const { t } = useI18n()
   const { data, error, loading, retry } = useAsync((s) => fromIpSbFamily(family, s), [family])
   const failed = !loading && (error || !data)
+  const [asnOpen, setAsnOpen] = useState(false)
 
   return (
     <div className="relative">
@@ -88,7 +90,24 @@ function FamilyBlock({ family, hideIp }: { family: 4 | 6; hideIp: boolean }) {
         </div>
         <Field label={t('home.location')}>{data ? <><Flag cc={data.country_code} />{joinGeo(data.country, data.region !== data.city ? data.region : '', data.city) || '—'}</> : <Skeleton w="7rem" />}</Field>
         <Field label="ISP">{data ? data.isp || data.organization || '—' : <Skeleton w="10rem" />}</Field>
-        <Field label="ASN">{data ? (data.asn ? `AS${data.asn} ${data.asn_organization ?? ''}` : '—') : <Skeleton w="12rem" />}</Field>
+        <Field label="ASN">
+          {data ? (
+            data.asn ? (
+              <>
+                AS{data.asn} {data.asn_organization ?? ''}
+                <button type="button" onClick={() => setAsnOpen(true)} className="ml-2 inline-flex items-center gap-0.5 rounded-full border border-gray-200 px-2 py-0.5 align-[1px] text-xs whitespace-nowrap text-gray-600 hover:bg-gray-50 hover:text-gray-900">
+                  {t('asn.details')}
+                  <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              </>
+            ) : (
+              '—'
+            )
+          ) : (
+            <Skeleton w="12rem" />
+          )}
+        </Field>
+        {asnOpen && data && <AsnDialog ip={data.ip} onClose={() => setAsnOpen(false)} />}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('home.timezone')}>{data ? <TimeZoneValue tz={data.timezone} /> : <Skeleton w="9rem" />}</Field>
           <Field label={t('home.coords')}>{data ? <CoordsValue lat={data.latitude} lon={data.longitude} /> : <Skeleton w="8rem" />}</Field>
