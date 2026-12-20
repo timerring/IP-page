@@ -300,6 +300,24 @@ const pt: Messages = {
   'query.downloading': 'Baixando… {mb} MB',
   'query.notInDb': 'IP não encontrado neste banco de dados',
 
+  // provider location map
+  'geo.title': 'Onde cada provedor localiza este IP',
+  'geo.desc': 'As coordenadas que cada provedor dá para este endereço em um único mapa, para ver de relance quais divergem. Cada marcador traz o número do provedor na tabela abaixo; os marcadores vermelhos estão longe dos demais.',
+  'geo.summary': '{n} provedores retornaram coordenadas. Os dois mais distantes estão a {km} um do outro.',
+  'geo.summaryOne': 'Apenas um provedor retornou coordenadas, então não há com o que comparar.',
+  'geo.off': 'A mais de {km} km de onde a maioria dos provedores o localiza: {names}.',
+  'geo.agree': 'Todos estão a menos de {km} km da localização de consenso.',
+  'geo.mapFailed': 'Não foi possível carregar os blocos do mapa nesta rede. As distâncias abaixo continuam corretas.',
+  'geo.fit': 'Mostrar tudo',
+  'geo.col.dist': 'Distância do consenso',
+  'geo.rowHint': 'Clique para centralizar o mapa neste provedor',
+  'geo.consensus': 'Consenso',
+  'geo.km': '{n} km',
+  'geo.none': 'Nenhum provedor retornou coordenadas para este endereço.',
+  'geo.waiting': 'Aguardando mais {n} provedores…',
+  'geo.missing': 'Sem coordenadas: {names}',
+  'geo.note': 'São estimativas, não a posição de um dispositivo: cada provedor informa o centro da cidade, região ou país onde acredita que o endereço está. Um provedor que só conhece o país coloca o marcador no meio desse país, que é o motivo mais comum de um ponto distante dos demais. O consenso é a localização com a menor distância total até todas as outras.',
+
   // IP type & risk flags
   'risk.title': 'Tipo de IP e indicadores de risco',
   'risk.desc': 'O que cada provedor diz por conta própria sobre este endereço, exibido exatamente como retornado. Os provedores usam dados e definições diferentes e, por isso, muitas vezes discordam. Este site não os combina em um veredito único.',

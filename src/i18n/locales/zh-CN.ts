@@ -300,6 +300,24 @@ const zhCN: Messages = {
   'query.downloading': '下载中… {mb} MB',
   'query.notInDb': '库中无此 IP',
 
+  // provider location map
+  'geo.title': '各数据源的定位',
+  'geo.desc': '把每个数据源给出的坐标画在同一张地图上，一眼看出哪家和别人不一样。标记上的数字对应下表的序号，红色标记表示离其他数据源很远。',
+  'geo.summary': '{n} 个数据源返回了坐标，相距最远的两个之间有 {km}。',
+  'geo.summaryOne': '只有一个数据源返回了坐标，没有可以对比的对象。',
+  'geo.off': '以下数据源离多数数据源的定位超过 {km} km：{names}。',
+  'geo.agree': '所有数据源都在共识位置 {km} km 以内。',
+  'geo.mapFailed': '当前网络无法加载地图瓦片，下表中的距离仍然准确。',
+  'geo.fit': '显示全部',
+  'geo.col.dist': '与共识位置的距离',
+  'geo.rowHint': '点击后地图以该数据源为中心',
+  'geo.consensus': '共识位置',
+  'geo.km': '{n} km',
+  'geo.none': '没有数据源返回这个地址的坐标。',
+  'geo.waiting': '还在等待 {n} 个数据源返回…',
+  'geo.missing': '未提供坐标：{names}',
+  'geo.note': '这些坐标是估计值，不是设备的实际位置：每个数据源给出的是它认为该地址所在城市、地区或国家的中心点。只知道国家的数据源会把标记放在国家中央，这是出现离群点最常见的原因。共识位置是到其他所有定位总距离最小的那一个。',
+
   // IP type & risk flags
   'risk.title': 'IP 类型与风险判定',
   'risk.desc': '各数据源自己对这个地址的判定，按返回结果原样列出。各家的数据和定义都不一样，结论经常不一致；本站不把它们合并成一个结论。',

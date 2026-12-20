@@ -314,6 +314,24 @@ const en = {
   'query.downloading': 'Downloading… {mb} MB',
   'query.notInDb': 'IP not found in this database',
 
+  // provider location map
+  'geo.title': 'Where each provider places this IP',
+  'geo.desc': 'Every provider\'s coordinates for this address on one map, so you can see at a glance which ones disagree. Markers carry the provider\'s number from the table below; red markers are far from the rest.',
+  'geo.summary': '{n} providers returned coordinates. The two farthest apart are {km} from each other.',
+  'geo.summaryOne': 'Only one provider returned coordinates, so there is nothing to compare it with.',
+  'geo.off': 'More than {km} km away from where most providers place it: {names}.',
+  'geo.agree': 'All of them are within {km} km of the consensus location.',
+  'geo.mapFailed': 'The map tiles could not be loaded on this network. The distances below are still correct.',
+  'geo.fit': 'Show all',
+  'geo.col.dist': 'Distance from consensus',
+  'geo.rowHint': 'Click to centre the map on this provider',
+  'geo.consensus': 'Consensus',
+  'geo.km': '{n} km',
+  'geo.none': 'No provider returned coordinates for this address.',
+  'geo.waiting': 'Still waiting for {n} more providers…',
+  'geo.missing': 'No coordinates from: {names}',
+  'geo.note': 'These are estimates, not the position of a device: each provider reports the centre of the city, region or country it believes the address is in. A provider that only knows the country puts its marker in the middle of that country, which is the usual reason for a point far from the others. The consensus is the reported location with the smallest total distance to all the others.',
+
   // IP type & risk flags
   'risk.title': 'IP type and risk flags',
   'risk.desc': 'What each provider itself says about this address, shown exactly as returned. Providers use different data and different definitions, so they often disagree. This site does not merge them into a single verdict.',
