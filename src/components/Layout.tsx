@@ -15,6 +15,7 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/dns-exit-lookup', label: 'nav.dns', title: 'nav.dns.title' },
     { to: '/stun', label: 'nav.stun', title: 'nav.stun.title' },
     { to: '/latency', label: 'nav.latency', title: 'nav.latency.title' },
+    { to: '/speed-test', label: 'nav.speed', title: 'nav.speed.title' },
   ],
   [
     { to: '/adblock-test', label: 'nav.adblock', title: 'nav.adblock.title' },
