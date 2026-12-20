@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { GeoPoint } from '../components/GeoSpreadMap'
-import { Card, ErrorText, Flag, PageHeader, Skeleton, cx, td } from '../components/ui'
+import { Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, cx, td } from '../components/ui'
 import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
 import { cloudMeta, lookupCloud } from '../lib/cloud'
@@ -9,6 +9,7 @@ import { coords } from '../lib/geo'
 import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson, fetchWithTimeout } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
+import { reverseLookup, type ForwardStatus } from '../lib/rdns'
 
 const AsnInfo = lazy(() => import('../components/AsnInfo'))
 const GeoSpreadMap = lazy(() => import('../components/GeoSpreadMap'))
@@ -543,6 +544,85 @@ function RepCard({ ip }: { ip: string }) {
   )
 }
 
+const PTR_BADGE: Record<ForwardStatus, { label: Key; hint: Key; cls: string }> = {
+  match: { label: 'ptr.match', hint: 'ptr.match.hint', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  mismatch: { label: 'ptr.mismatch', hint: 'ptr.mismatch.hint', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  none: { label: 'ptr.noForward', hint: 'ptr.noForward.hint', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  error: { label: 'ptr.error', hint: 'ptr.error.hint', cls: 'bg-gray-50 text-gray-500 ring-gray-200' },
+}
+
+/** The address's PTR hostnames, each resolved forward again to see whether it points back here */
+function PtrCard({ ip }: { ip: string }) {
+  const { t } = useI18n()
+  const { data, error, loading } = useAsync((signal) => reverseLookup(ip, signal), [ip])
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-4">
+        <h2 className="text-base font-semibold">{t('ptr.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('ptr.desc')}</p>
+      </div>
+      {loading ? (
+        <div className="border-t border-gray-200 px-5 py-4"><Skeleton w="16rem" /></div>
+      ) : error ? (
+        <div className="border-t border-gray-200 px-5 py-4 text-sm"><ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText></div>
+      ) : !data?.hosts.length ? (
+        <p className="border-t border-gray-200 px-5 py-4 text-sm text-gray-500">{t('ptr.none')}</p>
+      ) : (
+        <div className="overflow-x-auto border-t border-gray-200">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50 text-left">
+                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('ptr.col.host')}</th>
+                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('ptr.col.forward', { type: data.forwardType })}</th>
+                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">{t('ptr.col.check')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {data.hosts.map((h) => {
+                const b = PTR_BADGE[h.status]
+                return (
+                  <tr key={h.host} className="hover:bg-gray-50">
+                    <td className="px-4 py-2.5 align-middle">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="font-mono text-[13px] break-all">{h.host}</span>
+                        <CopyButton text={h.host} />
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 align-middle font-mono text-[13px] break-all">
+                      {h.addresses.length ? (
+                        <>
+                          {h.addresses.slice(0, 6).join(', ')}
+                          {h.addresses.length > 6 && <span className="text-gray-400"> +{h.addresses.length - 6}</span>}
+                        </>
+                      ) : (
+                        <Dash />
+                      )}
+                    </td>
+                    <td className={td}>
+                      <span title={t(b.hint, { type: data.forwardType })} className={cx('inline-flex cursor-help rounded-full px-2 py-0.5 text-xs leading-4 font-medium ring-1 ring-inset', b.cls)}>
+                        {t(b.label, { type: data.forwardType })}
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="space-y-1.5 border-t border-gray-200 p-5 text-xs leading-relaxed text-gray-500">
+        {data && (
+          <p>
+            {t('ptr.queried', { resolver: data.resolver })} <span className="font-mono break-all">{data.arpa}</span>
+          </p>
+        )}
+        {data && data.omitted > 0 && <p>{t('ptr.omitted', { n: data.omitted })}</p>}
+        <p>{t('ptr.note')}</p>
+      </div>
+    </Card>
+  )
+}
+
 function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & { ip: string; enabled: boolean }) {
   const { t, label, region } = useI18n()
   const [progress, setProgress] = useState(0)
@@ -719,6 +799,7 @@ export default function Query() {
       {valid && <FlagsCard key={ip} ip={ip} />}
       {valid && <CloudCard key={`cloud-${ip}`} ip={ip} />}
       {valid && <RepCard key={`rep-${ip}`} ip={ip} />}
+      {valid && <PtrCard key={`ptr-${ip}`} ip={ip} />}
 
       {valid && (
         <Card className="mt-4 p-5">
