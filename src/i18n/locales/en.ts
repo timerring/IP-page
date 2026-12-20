@@ -381,6 +381,16 @@ const en = {
   'rep.how.otx': 'An open threat intelligence exchange. Shows how many published threat reports mention this address. A mention alone does not prove the address is malicious.',
   'rep.how.shodan': 'Results of Shodan\'s internet-wide scans: open ports, hostnames, tags such as tor, vpn or cdn, and known vulnerabilities in the software it detected. No record means the scans found nothing open on this address.',
 
+  // cloud provider ranges
+  'cloud.title': 'Cloud provider',
+  'cloud.desc': 'Whether this address is inside the IP ranges that cloud and CDN providers publish themselves, and which region and service that range belongs to. This comes from the provider\'s own list, so unlike the flags above it is not an estimate.',
+  'cloud.col.provider': 'Cloud provider',
+  'cloud.col.prefix': 'Published range',
+  'cloud.col.region': 'Region',
+  'cloud.col.service': 'Service',
+  'cloud.none': 'This address is not in any range published by the providers listed below.',
+  'cloud.note': 'Checked against the ranges published by {names}, as downloaded on {date}. Most other hosting companies publish no such list, so no match does not mean the address is outside a data centre.',
+
   'calc.desc': 'Paste an IPv4 or IPv6 address, a CIDR prefix, an address range, a list of prefixes or a plain number. The input type is detected automatically and only the relevant results are shown. Everything is computed in your browser; nothing is sent anywhere.',
   'calc.placeholder': 'e.g. 192.168.1.10/24, 2001:db8::1/64, 10.0.0.1 - 10.0.0.99',
   'calc.examples': 'Examples',

@@ -4,6 +4,7 @@ import type { GeoPoint } from '../components/GeoSpreadMap'
 import { Card, ErrorText, Flag, PageHeader, Skeleton, cx, td } from '../components/ui'
 import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
+import { cloudMeta, lookupCloud } from '../lib/cloud'
 import { coords } from '../lib/geo'
 import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson, fetchWithTimeout } from '../lib/net'
@@ -381,6 +382,60 @@ function FlagsCard({ ip }: { ip: string }) {
   )
 }
 
+/** Ranges the cloud providers publish themselves: a fact about the address, not a provider's estimate */
+function CloudCard({ ip }: { ip: string }) {
+  const { t } = useI18n()
+  const { data, error, loading } = useAsync(() => lookupCloud(ip), [ip])
+  const meta = useAsync(() => cloudMeta(), [])
+  const th = 'px-4 py-2.5 font-semibold whitespace-nowrap'
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-4">
+        <h2 className="text-base font-semibold">{t('cloud.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('cloud.desc')}</p>
+      </div>
+      <div className="overflow-x-auto border-t border-gray-200">
+        {loading ? (
+          <div className="px-5 py-4"><Skeleton w="16rem" /></div>
+        ) : error ? (
+          <div className="px-5 py-4"><ErrorText>{t('common.failedWith', { msg: error.message })}</ErrorText></div>
+        ) : !data?.length ? (
+          <p className="px-5 py-4 text-sm text-gray-500">{t('cloud.none')}</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50 text-left">
+                <th className={th} style={{ minWidth: 190 }}>{t('cloud.col.provider')}</th>
+                <th className={th}>{t('cloud.col.prefix')}</th>
+                <th className={th}>{t('cloud.col.region')}</th>
+                <th className={th}>{t('cloud.col.service')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {data.map((m, i) => (
+                <tr key={i} className="hover:bg-gray-50">
+                  <td className={`${td} font-medium`}>{m.provider}</td>
+                  <td className={`${td} font-mono text-xs`}>{m.prefix}</td>
+                  <td className={td}>
+                    {m.cc && <Flag cc={m.cc} />}
+                    {m.region || (m.cc ? m.cc : <Dash />)}
+                  </td>
+                  <td className="px-4 py-2.5 align-middle">{m.service || <Dash />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {meta.data && (
+        <p className="border-t border-gray-200 p-5 text-xs leading-relaxed text-gray-500">
+          {t('cloud.note', { names: meta.data.providers.map((p) => p.name).join(t('common.listSep')), date: meta.data.updated })}
+        </p>
+      )}
+    </Card>
+  )
+}
+
 /** Abuse reports and exposure: a different question from the address type, so it gets its own table */
 const REP_SOURCES: Array<{ name: string; how: Key; run: (ip: string) => Promise<Label[]> }> = [
   {
@@ -662,6 +717,7 @@ export default function Query() {
 
       {valid && <GeoCard key={`geo-${ip}`} ip={ip} offline={offline} />}
       {valid && <FlagsCard key={ip} ip={ip} />}
+      {valid && <CloudCard key={`cloud-${ip}`} ip={ip} />}
       {valid && <RepCard key={`rep-${ip}`} ip={ip} />}
 
       {valid && (

@@ -367,6 +367,16 @@ const fr: Messages = {
   'rep.how.otx': 'Une plateforme ouverte d\'échange de renseignements sur les menaces. Affiche le nombre de rapports de menaces publiés qui mentionnent cette adresse. Une mention ne prouve pas à elle seule que l\'adresse est malveillante.',
   'rep.how.shodan': 'Résultats des analyses de tout Internet menées par Shodan : ports ouverts, noms d\'hôte, étiquettes telles que tor, vpn ou cdn, et vulnérabilités connues des logiciels détectés. Aucun enregistrement signifie que les analyses n\'ont rien trouvé d\'ouvert sur cette adresse.',
 
+  // cloud provider ranges
+  'cloud.title': 'Fournisseur cloud',
+  'cloud.desc': 'Indique si cette adresse se trouve dans les plages d\'IP que les fournisseurs cloud et CDN publient eux-mêmes, et à quelle région et quel service cette plage appartient. L\'information vient de la liste du fournisseur lui-même : contrairement aux indicateurs ci-dessus, ce n\'est pas une estimation.',
+  'cloud.col.provider': 'Fournisseur cloud',
+  'cloud.col.prefix': 'Plage publiée',
+  'cloud.col.region': 'Région',
+  'cloud.col.service': 'Service',
+  'cloud.none': 'Cette adresse ne figure dans aucune plage publiée par les fournisseurs listés ci-dessous.',
+  'cloud.note': 'Comparé aux plages publiées par {names}, téléchargées le {date}. La plupart des autres hébergeurs ne publient pas de telle liste : l\'absence de correspondance ne signifie donc pas que l\'adresse est hors d\'un centre de données.',
+
   'calc.desc': 'Collez une adresse IPv4 ou IPv6, un préfixe CIDR, une plage d\'adresses, une liste de préfixes ou un simple nombre. Le type de saisie est détecté automatiquement et seuls les résultats pertinents s\'affichent. Tout est calculé dans votre navigateur ; rien n\'est envoyé nulle part.',
   'calc.placeholder': 'ex. 192.168.1.10/24, 2001:db8::1/64, 10.0.0.1 - 10.0.0.99',
   'calc.examples': 'Exemples',
