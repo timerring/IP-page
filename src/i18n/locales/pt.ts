@@ -367,6 +367,16 @@ const pt: Messages = {
   'rep.how.otx': 'Uma plataforma aberta de troca de inteligência de ameaças. Mostra quantos relatórios de ameaças publicados mencionam este endereço. Uma menção por si só não prova que o endereço seja malicioso.',
   'rep.how.shodan': 'Resultados das varreduras de toda a internet feitas pelo Shodan: portas abertas, nomes de host, tags como tor, vpn ou cdn e vulnerabilidades conhecidas do software detectado. Sem registros significa que as varreduras não encontraram nada aberto neste endereço.',
 
+  // cloud provider ranges
+  'cloud.title': 'Provedor de nuvem',
+  'cloud.desc': 'Indica se este endereço está dentro dos intervalos de IP que os próprios provedores de nuvem e CDN publicam, e a que região e serviço esse intervalo pertence. A informação vem da lista do próprio provedor; por isso, ao contrário dos indicadores acima, não é uma estimativa.',
+  'cloud.col.provider': 'Provedor de nuvem',
+  'cloud.col.prefix': 'Intervalo publicado',
+  'cloud.col.region': 'Região',
+  'cloud.col.service': 'Serviço',
+  'cloud.none': 'Este endereço não está em nenhum intervalo publicado pelos provedores listados abaixo.',
+  'cloud.note': 'Comparado com os intervalos publicados por {names}, baixados em {date}. A maioria das outras empresas de hospedagem não publica uma lista assim; portanto, não haver correspondência não significa que o endereço esteja fora de um data center.',
+
   'calc.desc': 'Cole um endereço IPv4 ou IPv6, um prefixo CIDR, um intervalo de endereços, uma lista de prefixos ou um número. O tipo de entrada é detectado automaticamente e só os resultados relevantes são exibidos. Tudo é calculado no seu navegador; nada é enviado a lugar nenhum.',
   'calc.placeholder': 'ex.: 192.168.1.10/24, 2001:db8::1/64, 10.0.0.1 - 10.0.0.99',
   'calc.examples': 'Exemplos',

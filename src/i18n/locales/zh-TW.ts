@@ -367,6 +367,16 @@ const zhTW: Messages = {
   'rep.how.otx': '開放的威脅情報交換平台。顯示有多少份公開的威脅情報提到了這個位址；被提及本身並不能證明這個位址是惡意的。',
   'rep.how.shodan': 'Shodan 全網掃描的結果：開放連接埠、主機名稱、標籤（如 tor、vpn、cdn），以及偵測到的軟體的已知漏洞。無紀錄表示掃描沒有發現這個位址開放任何連接埠。',
 
+  // cloud provider ranges
+  'cloud.title': '雲端廠商歸屬',
+  'cloud.desc': '這個位址是否落在雲端廠商和 CDN 自己公布的 IP 範圍內，以及該範圍屬於哪個區域、哪項服務。這是廠商自己的清單，不像上面的判定那樣是推測。',
+  'cloud.col.provider': '雲端廠商',
+  'cloud.col.prefix': '公布的 IP 範圍',
+  'cloud.col.region': '區域',
+  'cloud.col.service': '服務',
+  'cloud.none': '這個位址不在下列廠商公布的任何 IP 範圍內。',
+  'cloud.note': '對照的是 {names} 公布的 IP 範圍，資料下載於 {date}。其他大多數主機商不公布這類清單，所以沒有符合並不代表這個位址不在機房裡。',
+
   'calc.desc': '輸入 IPv4 / IPv6 位址、CIDR 網段、位址範圍、網段清單或純數字，會自動辨識類型並只顯示相關結果。全部在瀏覽器本機計算，不會傳送到任何地方。',
   'calc.placeholder': '例如 192.168.1.10/24、2001:db8::1/64、10.0.0.1 - 10.0.0.99',
   'calc.examples': '範例',

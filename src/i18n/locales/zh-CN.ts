@@ -367,6 +367,16 @@ const zhCN: Messages = {
   'rep.how.otx': '开放的威胁情报交换平台。显示有多少份公开的威胁情报提到了这个地址；被提及本身并不能证明这个地址是恶意的。',
   'rep.how.shodan': 'Shodan 全网扫描的结果：开放端口、主机名、标签（如 tor、vpn、cdn），以及检测到的软件的已知漏洞。无记录表示扫描没有发现这个地址开放任何端口。',
 
+  // cloud provider ranges
+  'cloud.title': '云厂商归属',
+  'cloud.desc': '这个地址是否落在云厂商和 CDN 自己公布的 IP 段里，以及该段属于哪个区域、哪项服务。这是厂商自己的清单，不像上面的判定那样是推测。',
+  'cloud.col.provider': '云厂商',
+  'cloud.col.prefix': '公布的 IP 段',
+  'cloud.col.region': '区域',
+  'cloud.col.service': '服务',
+  'cloud.none': '这个地址不在下列厂商公布的任何 IP 段内。',
+  'cloud.note': '对照的是 {names} 公布的 IP 段，数据下载于 {date}。其他大多数主机商不公布这类清单，所以没有匹配并不代表这个地址不在机房里。',
+
   'calc.desc': '输入 IPv4 / IPv6 地址、CIDR 网段、地址范围、网段列表或纯数字，自动识别类型并只显示相关结果。全部在浏览器本地计算，不会发送到任何地方。',
   'calc.placeholder': '例如 192.168.1.10/24、2001:db8::1/64、10.0.0.1 - 10.0.0.99',
   'calc.examples': '示例',

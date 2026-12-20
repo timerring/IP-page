@@ -367,6 +367,16 @@ const es: Messages = {
   'rep.how.otx': 'Una plataforma abierta de intercambio de inteligencia de amenazas. Muestra cuántos informes de amenazas publicados mencionan esta dirección. Una mención por sí sola no demuestra que la dirección sea maliciosa.',
   'rep.how.shodan': 'Resultados de los escaneos de todo internet de Shodan: puertos abiertos, nombres de host, etiquetas como tor, vpn o cdn, y vulnerabilidades conocidas del software detectado. Sin registros significa que los escaneos no encontraron nada abierto en esta dirección.',
 
+  // cloud provider ranges
+  'cloud.title': 'Proveedor de nube',
+  'cloud.desc': 'Indica si esta dirección está dentro de los rangos de IP que publican los propios proveedores de nube y CDN, y a qué región y servicio pertenece ese rango. Procede de la lista del propio proveedor, así que, a diferencia de los indicadores de arriba, no es una estimación.',
+  'cloud.col.provider': 'Proveedor de nube',
+  'cloud.col.prefix': 'Rango publicado',
+  'cloud.col.region': 'Región',
+  'cloud.col.service': 'Servicio',
+  'cloud.none': 'Esta dirección no está en ningún rango publicado por los proveedores indicados abajo.',
+  'cloud.note': 'Comparado con los rangos publicados por {names}, descargados el {date}. La mayoría de las demás empresas de alojamiento no publican una lista así, por lo que no encontrar coincidencia no significa que la dirección esté fuera de un centro de datos.',
+
   'calc.desc': 'Pega una dirección IPv4 o IPv6, un prefijo CIDR, un rango de direcciones, una lista de prefijos o un número. El tipo de entrada se detecta automáticamente y solo se muestran los resultados relevantes. Todo se calcula en tu navegador; no se envía nada a ningún sitio.',
   'calc.placeholder': 'p. ej. 192.168.1.10/24, 2001:db8::1/64, 10.0.0.1 - 10.0.0.99',
   'calc.examples': 'Ejemplos',

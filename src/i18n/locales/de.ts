@@ -367,6 +367,16 @@ const de: Messages = {
   'rep.how.otx': 'Eine offene Plattform zum Austausch von Bedrohungsinformationen. Zeigt, wie viele veröffentlichte Bedrohungsberichte diese Adresse erwähnen. Eine Erwähnung allein beweist nicht, dass die Adresse bösartig ist.',
   'rep.how.shodan': 'Ergebnisse der internetweiten Scans von Shodan: offene Ports, Hostnamen, Tags wie tor, vpn oder cdn sowie bekannte Schwachstellen der erkannten Software. Kein Eintrag bedeutet, dass die Scans an dieser Adresse nichts Offenes gefunden haben.',
 
+  // cloud provider ranges
+  'cloud.title': 'Cloud-Anbieter',
+  'cloud.desc': 'Zeigt, ob diese Adresse in den IP-Bereichen liegt, die Cloud- und CDN-Anbieter selbst veröffentlichen, und zu welcher Region und welchem Dienst der Bereich gehört. Die Angabe stammt aus der Liste des Anbieters selbst und ist daher, anders als die Merkmale oben, keine Schätzung.',
+  'cloud.col.provider': 'Cloud-Anbieter',
+  'cloud.col.prefix': 'Veröffentlichter Bereich',
+  'cloud.col.region': 'Region',
+  'cloud.col.service': 'Dienst',
+  'cloud.none': 'Diese Adresse liegt in keinem Bereich, den die unten genannten Anbieter veröffentlichen.',
+  'cloud.note': 'Abgeglichen mit den von {names} veröffentlichten Bereichen, heruntergeladen am {date}. Die meisten anderen Hosting-Anbieter veröffentlichen keine solche Liste; kein Treffer bedeutet daher nicht, dass die Adresse außerhalb eines Rechenzentrums liegt.',
+
   'calc.desc': 'Fügen Sie eine IPv4- oder IPv6-Adresse, ein CIDR-Präfix, einen Adressbereich, eine Liste von Präfixen oder eine einfache Zahl ein. Der Eingabetyp wird automatisch erkannt und nur die relevanten Ergebnisse werden angezeigt. Alles wird in Ihrem Browser berechnet; nichts wird irgendwohin gesendet.',
   'calc.placeholder': 'z. B. 192.168.1.10/24, 2001:db8::1/64, 10.0.0.1 - 10.0.0.99',
   'calc.examples': 'Beispiele',
