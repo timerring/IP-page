@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   if (provider === 'ip-api') {
-    const fields = 'status,message,country,countryCode,regionName,city,isp,org,as,asname,mobile,proxy,hosting,query'
+    const fields = 'status,message,country,countryCode,regionName,city,lat,lon,isp,org,as,asname,mobile,proxy,hosting,query'
     const upstream = env.IPAPI_PRO_KEY
       ? `https://pro.ip-api.com/json/${encodeURIComponent(ip)}?fields=${fields}&lang=zh-CN&key=${env.IPAPI_PRO_KEY}`
       : `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=${fields}&lang=zh-CN`

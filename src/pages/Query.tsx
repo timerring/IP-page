@@ -1,13 +1,16 @@
-import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import type { GeoPoint } from '../components/GeoSpreadMap'
 import { Card, ErrorText, Flag, PageHeader, Skeleton, cx, td } from '../components/ui'
 import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
+import { coords } from '../lib/geo'
 import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson, fetchWithTimeout } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
 
 const AsnInfo = lazy(() => import('../components/AsnInfo'))
+const GeoSpreadMap = lazy(() => import('../components/GeoSpreadMap'))
 
 interface Row {
   cc?: string
@@ -17,6 +20,9 @@ interface Row {
   asn?: string
   asOrg?: string
   isp?: string
+  /** Where the provider places the address; absent when it gives no coordinates */
+  lat?: number
+  lon?: number
   flags?: Flags
 }
 
@@ -59,7 +65,7 @@ const ONLINE: Provider[] = [
     name: 'IP.SB',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://api.ip.sb/geoip/${enc(ip)}`)
-      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.asn), asOrg: d.asn_organization, isp: d.isp }
+      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.asn), asOrg: d.asn_organization, isp: d.isp, ...coords(d.latitude, d.longitude) }
     },
   },
   {
@@ -69,7 +75,7 @@ const ONLINE: Provider[] = [
       const d = await fetchJson<J>(`https://api.ipquery.io/${enc(ip)}`)
       const r = d.risk
       return {
-        cc: d.location?.country_code, country: d.location?.country, region: d.location?.state, city: d.location?.city, asn: asn(d.isp?.asn), asOrg: d.isp?.org, isp: d.isp?.isp,
+        cc: d.location?.country_code, country: d.location?.country, region: d.location?.state, city: d.location?.city, asn: asn(d.isp?.asn), asOrg: d.isp?.org, isp: d.isp?.isp, ...coords(d.location?.latitude, d.location?.longitude),
         flags: r && { hosting: bool(r.is_datacenter), vpn: bool(r.is_vpn), proxy: bool(r.is_proxy), tor: bool(r.is_tor), mobile: bool(r.is_mobile), score: num(r.risk_score) },
       }
     },
@@ -78,7 +84,7 @@ const ONLINE: Provider[] = [
     name: 'GeoJS.io',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://get.geojs.io/v1/ip/geo/${enc(ip)}.json`)
-      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.asn), asOrg: d.organization_name }
+      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.asn), asOrg: d.organization_name, ...coords(d.latitude, d.longitude) }
     },
   },
   {
@@ -89,7 +95,7 @@ const ONLINE: Provider[] = [
       const d = await fetchJson<J>(`/api/lookup?provider=ip-api&ip=${enc(ip)}`)
       if (d.status !== 'success') throw new Error(d.message || 'Lookup failed')
       return {
-        cc: d.countryCode, country: d.country, region: d.regionName, city: d.city, asn: d.as?.split(' ')[0], asOrg: d.asname || d.as?.split(' ').slice(1).join(' '), isp: d.isp,
+        cc: d.countryCode, country: d.country, region: d.regionName, city: d.city, asn: d.as?.split(' ')[0], asOrg: d.asname || d.as?.split(' ').slice(1).join(' '), isp: d.isp, ...coords(d.lat, d.lon),
         // ip-api 的 proxy 是「代理 / VPN / Tor 出口」合在一起的一个标记，所以归到 anon 列
         flags: { hosting: bool(d.hosting), anon: bool(d.proxy), mobile: bool(d.mobile) },
       }
@@ -101,7 +107,8 @@ const ONLINE: Provider[] = [
       const d = await fetchJson<J>(`https://ipinfo.io/${enc(ip)}/json`)
       if (d.bogon) throw new Error('Bogon address')
       const [a, ...org] = String(d.org ?? '').split(' ')
-      return { cc: d.country, country: d.country, region: d.region, city: d.city, asn: a || undefined, asOrg: org.join(' ') || undefined }
+      const [lat, lon] = String(d.loc ?? '').split(',')
+      return { cc: d.country, country: d.country, region: d.region, city: d.city, asn: a || undefined, asOrg: org.join(' ') || undefined, ...coords(lat, lon) }
     },
   },
   {
@@ -116,7 +123,7 @@ const ONLINE: Provider[] = [
     run: async (ip) => {
       const d = await fetchJson<J>(`https://ipwho.is/${enc(ip)}`)
       if (d.success === false) throw new Error(d.message || 'Lookup failed')
-      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.connection?.asn), asOrg: d.connection?.org, isp: d.connection?.isp }
+      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, asn: asn(d.connection?.asn), asOrg: d.connection?.org, isp: d.connection?.isp, ...coords(d.latitude, d.longitude) }
     },
   },
   {
@@ -126,7 +133,7 @@ const ONLINE: Provider[] = [
       const d = await fetchJson<J>(`https://www.iplocate.io/api/lookup/${enc(ip)}`)
       const p = d.privacy
       return {
-        cc: d.country_code, country: d.country, region: d.subdivision, city: d.city, asn: d.asn?.asn, asOrg: d.asn?.name, isp: d.company?.name,
+        cc: d.country_code, country: d.country, region: d.subdivision, city: d.city, asn: d.asn?.asn, asOrg: d.asn?.name, isp: d.company?.name, ...coords(d.latitude, d.longitude),
         flags: p && {
           hosting: bool(p.is_hosting), vpn: bool(p.is_vpn), proxy: bool(p.is_proxy), tor: bool(p.is_tor), anon: bool(p.is_anonymous),
           extra: labels(
@@ -147,10 +154,10 @@ const ONLINE: Provider[] = [
       if (d.error) throw new Error(d.error)
       // ipapi.is 会按请求方返回嵌套或扁平两种格式，这里都兼容
       if (d.location) {
-        return { cc: d.location.country_code, country: d.location.country, region: d.location.state, city: d.location.city, asn: asn(d.asn?.asn), asOrg: d.asn?.org, isp: d.company?.name }
+        return { cc: d.location.country_code, country: d.location.country, region: d.location.state, city: d.location.city, asn: asn(d.asn?.asn), asOrg: d.asn?.org, isp: d.company?.name, ...coords(d.location.latitude, d.location.longitude) }
       }
       const [a, ...org] = String(d.asn ?? '').split(' ')
-      return { country: d.country, region: d.region, city: d.city, asn: a || undefined, asOrg: org.join(' ') || undefined, isp: d.company }
+      return { country: d.country, region: d.region, city: d.city, asn: a || undefined, asOrg: org.join(' ') || undefined, isp: d.company, ...coords(d.lat, d.lon) }
     },
   },
   {
@@ -158,14 +165,14 @@ const ONLINE: Provider[] = [
     how: 'risk.how.freeipapi',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://free.freeipapi.com/api/json/${enc(ip)}`)
-      return { cc: d.countryCode, country: d.countryName, region: d.regionName, city: d.cityName, asn: asn(d.asn), asOrg: d.asnOrganization, flags: { proxy: bool(d.isProxy) } }
+      return { cc: d.countryCode, country: d.countryName, region: d.regionName, city: d.cityName, asn: asn(d.asn), asOrg: d.asnOrganization, ...coords(d.latitude, d.longitude), flags: { proxy: bool(d.isProxy) } }
     },
   },
   {
     name: 'WP Statistics (DB-IP)',
     run: async (ip) => {
       const d = await fetchJson<J>(`https://geo.wp-statistics.com/api/lookup?ip=${enc(ip)}&db=dbip`, { headers: { Accept: 'application/json' } })
-      return { cc: d.country_code, country: d.country, region: d.region, city: d.city }
+      return { cc: d.country_code, country: d.country, region: d.region, city: d.city, ...coords(d.latitude, d.longitude) }
     },
   },
 ]
@@ -518,6 +525,76 @@ function OfflineRow({ name, db, size, ip, enabled }: (typeof OFFLINE)[number] & 
   )
 }
 
+/** Row number of every source in the geolocation table: the same number marks it on the map */
+const SOURCE_NO = new Map([...ONLINE.map((p) => p.name), ...OFFLINE.map((o) => o.name)].map((n, i) => [n, i + 1]))
+
+/** Where every provider places the address, on one map. Reuses the responses the table above already fetched. */
+function GeoCard({ ip, offline }: { ip: string; offline: boolean }) {
+  const { t } = useI18n()
+  // null = 这个数据源查询失败；还没返回的数据源不在表里
+  const [rows, setRows] = useState<Record<string, Row | null>>({})
+
+  useEffect(() => {
+    let live = true
+    const put = (name: string, row: Row | null) => live && setRows((r) => ({ ...r, [name]: row }))
+    for (const p of ONLINE) lookup(p, ip).then((r) => put(p.name, r), () => put(p.name, null))
+    return () => {
+      live = false
+    }
+  }, [ip])
+
+  useEffect(() => {
+    if (!offline) return
+    let live = true
+    for (const o of OFFLINE) {
+      lookupMmdb(o.db, ip, isIPv6(ip) ? 6 : 4).then(
+        ({ city }) => live && setRows((r) => ({ ...r, [o.name]: city ? { cc: city.country_code, region: city.state1, city: city.city, ...coords(city.latitude, city.longitude) } : null })),
+        () => live && setRows((r) => ({ ...r, [o.name]: null })),
+      )
+    }
+    return () => {
+      live = false
+    }
+  }, [ip, offline])
+
+  const points = useMemo(
+    () =>
+      [...SOURCE_NO].flatMap(([name, no]): GeoPoint[] => {
+        const r = rows[name]
+        if (r?.lat == null || r.lon == null) return []
+        // 有些数据源把国家代码原样填进 country（如 IPInfo.io），和国旗重复，这里不再显示
+        const place = [r.city, r.region, r.country !== r.cc && r.country].filter(Boolean).join(', ')
+        return [{ no, name, lat: r.lat, lon: r.lon, cc: r.cc, place }]
+      }),
+    [rows],
+  )
+  const waiting = ONLINE.length + (offline ? OFFLINE.length : 0) - Object.keys(rows).length
+  const missing = [...SOURCE_NO.keys()].filter((n) => rows[n] && rows[n]!.lat == null)
+
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-3">
+        <h2 className="text-base font-semibold">{t('geo.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('geo.desc')}</p>
+      </div>
+      {points.length ? (
+        <Suspense fallback={<div className="h-72 animate-pulse border-t border-gray-200 bg-gray-100" />}>
+          <GeoSpreadMap points={points} />
+        </Suspense>
+      ) : waiting > 0 ? (
+        <div className="h-72 animate-pulse border-t border-gray-200 bg-gray-100" />
+      ) : (
+        <p className="border-t border-gray-200 px-5 py-4 text-sm text-gray-500">{t('geo.none')}</p>
+      )}
+      <div className="space-y-1.5 border-t border-gray-200 p-5 text-xs leading-relaxed text-gray-500">
+        {waiting > 0 && points.length > 0 && <p>{t('geo.waiting', { n: waiting })}</p>}
+        {missing.length > 0 && <p>{t('geo.missing', { names: missing.join(', ') })}</p>}
+        <p>{t('geo.note')}</p>
+      </div>
+    </Card>
+  )
+}
+
 export default function Query() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
@@ -583,6 +660,7 @@ export default function Query() {
         </div>
       </Card>
 
+      {valid && <GeoCard key={`geo-${ip}`} ip={ip} offline={offline} />}
       {valid && <FlagsCard key={ip} ip={ip} />}
       {valid && <RepCard key={`rep-${ip}`} ip={ip} />}
 

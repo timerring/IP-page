@@ -286,6 +286,24 @@ const es: Messages = {
   'query.downloading': 'Descargando… {mb} MB',
   'query.notInDb': 'IP no encontrada en esta base de datos',
 
+  // provider location map
+  'geo.title': 'Dónde sitúa cada proveedor esta IP',
+  'geo.desc': 'Las coordenadas que da cada proveedor para esta dirección en un solo mapa, para ver de un vistazo cuáles no coinciden. Cada marcador lleva el número del proveedor en la tabla de abajo; los marcadores rojos están lejos del resto.',
+  'geo.summary': '{n} proveedores devolvieron coordenadas. Los dos más alejados están a {km} uno del otro.',
+  'geo.summaryOne': 'Solo un proveedor devolvió coordenadas, así que no hay con qué compararlo.',
+  'geo.off': 'A más de {km} km de donde la sitúa la mayoría de los proveedores: {names}.',
+  'geo.agree': 'Todos están a menos de {km} km de la ubicación de consenso.',
+  'geo.mapFailed': 'No se pudieron cargar las teselas del mapa en esta red. Las distancias de abajo siguen siendo correctas.',
+  'geo.fit': 'Mostrar todo',
+  'geo.col.dist': 'Distancia al consenso',
+  'geo.rowHint': 'Haz clic para centrar el mapa en este proveedor',
+  'geo.consensus': 'Consenso',
+  'geo.km': '{n} km',
+  'geo.none': 'Ningún proveedor devolvió coordenadas para esta dirección.',
+  'geo.waiting': 'Esperando a {n} proveedores más…',
+  'geo.missing': 'Sin coordenadas: {names}',
+  'geo.note': 'Son estimaciones, no la posición de un dispositivo: cada proveedor indica el centro de la ciudad, región o país donde cree que está la dirección. Un proveedor que solo conoce el país coloca su marcador en el centro de ese país, que es la causa habitual de un punto alejado de los demás. El consenso es la ubicación con la menor distancia total a todas las demás.',
+
   // IP type & risk flags
   'risk.title': 'Tipo de IP e indicadores de riesgo',
   'risk.desc': 'Lo que cada proveedor dice por su cuenta sobre esta dirección, mostrado tal como lo devuelve. Los proveedores usan datos y definiciones distintos, por lo que a menudo no coinciden. Este sitio no los combina en un único veredicto.',

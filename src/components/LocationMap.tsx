@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n'
+import { TILE, mercator } from '../lib/geo'
 
-const TILE = 256
 /** Must match the h-44 class on the container */
 const HEIGHT = 176
 /** Half of the widest container the map is laid out in; tiles beyond it are never visible */
@@ -10,18 +10,12 @@ const MIN_ZOOM = 2
 const MAX_ZOOM = 13
 /** IP geolocation is city-level at best, so start at a regional view */
 const DEFAULT_ZOOM = 8
-/** Web Mercator cannot represent the poles */
-const MAX_LAT = 85.0511
 
 /** Fractional tile coordinates of a point in the standard XYZ (slippy map) scheme. */
 function tileCoords(lat: number, lon: number, zoom: number) {
   const n = 2 ** zoom
-  const rad = (Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)) * Math.PI) / 180
-  return {
-    n,
-    x: ((((lon + 180) / 360) % 1 + 1) % 1) * n,
-    y: ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n,
-  }
+  const { x, y } = mercator(lat, lon)
+  return { n, x: (((x % 1) + 1) % 1) * n, y: y * n }
 }
 
 const zoomBtn = 'flex size-6 items-center justify-center text-gray-600 hover:bg-gray-50 disabled:text-gray-300 disabled:hover:bg-white'

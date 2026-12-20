@@ -286,6 +286,24 @@ const de: Messages = {
   'query.downloading': 'Wird heruntergeladen… {mb} MB',
   'query.notInDb': 'IP nicht in dieser Datenbank gefunden',
 
+  // provider location map
+  'geo.title': 'Wo jeder Anbieter diese IP verortet',
+  'geo.desc': 'Die Koordinaten aller Anbieter für diese Adresse auf einer Karte, damit auf einen Blick sichtbar ist, welche abweichen. Jede Markierung trägt die Nummer des Anbieters aus der Tabelle darunter; rote Markierungen liegen weit von den übrigen entfernt.',
+  'geo.summary': '{n} Anbieter haben Koordinaten geliefert. Die beiden am weitesten entfernten liegen {km} auseinander.',
+  'geo.summaryOne': 'Nur ein Anbieter hat Koordinaten geliefert, es gibt also nichts zu vergleichen.',
+  'geo.off': 'Mehr als {km} km von dem Ort entfernt, an dem die meisten Anbieter die Adresse verorten: {names}.',
+  'geo.agree': 'Alle liegen innerhalb von {km} km um den Konsensstandort.',
+  'geo.mapFailed': 'Die Kartenkacheln konnten in diesem Netzwerk nicht geladen werden. Die Entfernungen unten stimmen trotzdem.',
+  'geo.fit': 'Alle anzeigen',
+  'geo.col.dist': 'Entfernung zum Konsens',
+  'geo.rowHint': 'Klicken, um die Karte auf diesen Anbieter zu zentrieren',
+  'geo.consensus': 'Konsens',
+  'geo.km': '{n} km',
+  'geo.none': 'Kein Anbieter hat Koordinaten für diese Adresse geliefert.',
+  'geo.waiting': 'Warte noch auf {n} weitere Anbieter…',
+  'geo.missing': 'Ohne Koordinaten: {names}',
+  'geo.note': 'Das sind Schätzungen, nicht der Standort eines Geräts: Jeder Anbieter nennt den Mittelpunkt der Stadt, der Region oder des Landes, in dem er die Adresse vermutet. Ein Anbieter, der nur das Land kennt, setzt seine Markierung in die Mitte dieses Landes, was meist der Grund für einen weit entfernten Punkt ist. Der Konsens ist der gemeldete Standort mit der kleinsten Gesamtentfernung zu allen anderen.',
+
   // IP type & risk flags
   'risk.title': 'IP-Typ und Risikomerkmale',
   'risk.desc': 'Was jeder Anbieter selbst über diese Adresse aussagt, unverändert wiedergegeben. Die Anbieter nutzen unterschiedliche Daten und Definitionen und widersprechen sich daher oft. Diese Website fasst sie nicht zu einem einzigen Urteil zusammen.',

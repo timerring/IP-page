@@ -286,6 +286,24 @@ const fr: Messages = {
   'query.downloading': 'Téléchargement… {mb} Mo',
   'query.notInDb': 'IP absente de cette base',
 
+  // provider location map
+  'geo.title': 'Où chaque fournisseur situe cette IP',
+  'geo.desc': 'Les coordonnées données par chaque fournisseur pour cette adresse sur une seule carte, pour voir d\'un coup d\'œil lesquels divergent. Chaque marqueur porte le numéro du fournisseur dans le tableau ci-dessous ; les marqueurs rouges sont loin des autres.',
+  'geo.summary': '{n} fournisseurs ont renvoyé des coordonnées. Les deux plus éloignés sont à {km} l\'un de l\'autre.',
+  'geo.summaryOne': 'Un seul fournisseur a renvoyé des coordonnées : il n\'y a rien à comparer.',
+  'geo.off': 'À plus de {km} km de l\'endroit où la plupart des fournisseurs la situent : {names}.',
+  'geo.agree': 'Tous sont à moins de {km} km de la position de consensus.',
+  'geo.mapFailed': 'Les tuiles de la carte n\'ont pas pu être chargées sur ce réseau. Les distances ci-dessous restent exactes.',
+  'geo.fit': 'Tout afficher',
+  'geo.col.dist': 'Distance au consensus',
+  'geo.rowHint': 'Cliquez pour centrer la carte sur ce fournisseur',
+  'geo.consensus': 'Consensus',
+  'geo.km': '{n} km',
+  'geo.none': 'Aucun fournisseur n\'a renvoyé de coordonnées pour cette adresse.',
+  'geo.waiting': 'En attente de {n} autres fournisseurs…',
+  'geo.missing': 'Sans coordonnées : {names}',
+  'geo.note': 'Ce sont des estimations, pas la position d\'un appareil : chaque fournisseur indique le centre de la ville, de la région ou du pays où il pense que l\'adresse se trouve. Un fournisseur qui ne connaît que le pays place son marqueur au milieu de ce pays, ce qui explique le plus souvent un point éloigné des autres. Le consensus est la position dont la distance totale à toutes les autres est la plus faible.',
+
   // IP type & risk flags
   'risk.title': 'Type d\'IP et indicateurs de risque',
   'risk.desc': 'Ce que chaque fournisseur indique lui-même sur cette adresse, affiché tel quel. Les fournisseurs utilisent des données et des définitions différentes, et sont donc souvent en désaccord. Ce site ne les fusionne pas en un verdict unique.',

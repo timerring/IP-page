@@ -21,6 +21,8 @@ export interface FlatCity {
   country_code?: string
   state1?: string
   state2?: string
+  latitude?: number
+  longitude?: number
 }
 export interface AsnRecord {
   autonomous_system_number?: number
