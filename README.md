@@ -35,6 +35,15 @@ curl https://<你的域名>/api/geo      # 带地理位置的 JSON
 - 新增语言：复制 `en.ts` 翻译 → 在 `src/i18n/index.ts` 的 `LOCALES` 和 `LOADERS` 中登记
 - 国家/地区名称由浏览器 `Intl.DisplayNames` 按当前语言生成；第三方接口返回的地理位置文本保持原样
 
+## 安装为应用（PWA）
+
+站点可以安装到桌面或手机主屏幕，由 `vite-plugin-pwa` 在构建时生成 `manifest.webmanifest` 和 Service Worker（配置在 `vite.config.ts`）。
+
+- Service Worker 只预缓存页面外壳（JS、CSS、HTML、图标）；所有检测请求、`/api/*`、`/oui/*.json`、`/servers.json` 始终走网络，不会显示过期的 IP 结果
+- 导航栏的「安装应用」按钮（`src/components/InstallButton.tsx`）：浏览器给出安装信号时直接弹出系统安装框；否则按识别到的浏览器（Chrome、Edge、Safari、iOS、Android、微信等应用内置浏览器）显示对应的安装步骤。已作为应用打开、或浏览器不支持安装（桌面 Firefox）时不显示
+- 浏览器识别在 `src/lib/pwa.ts`；Chrome / Edge 的菜单项名称写在各语言词典的 `pwa.chrome.*`、`pwa.edge.*` 里，浏览器改名后需要同步更新
+- 新版本部署后，已打开的页面要到下次打开或刷新才会更新
+
 ## 开发
 
 ```bash
