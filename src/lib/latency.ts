@@ -4,6 +4,22 @@ export type Continent = 'AF' | 'AS' | 'EU' | 'NA' | 'OC' | 'SA'
 export const CONTINENTS: Continent[] = ['AS', 'EU', 'NA', 'SA', 'OC', 'AF']
 
 export type Proto = 'icmp' | 'tcp'
+export type Mode = 'ping' | 'mtr'
+
+/** One hop of an MTR trace */
+export interface Hop {
+  /** null when the hop never answered (shown as ***) */
+  address: string | null
+  hostname: string | null
+  asns: number[]
+  loss: number
+  sent: number
+  rcv: number
+  avg?: number
+  min?: number
+  max?: number
+  stDev?: number
+}
 
 /** One probe's result */
 export interface Row {
@@ -20,6 +36,11 @@ export interface Row {
   max?: number
   loss?: number
   error?: string
+  /** MTR only */
+  hops?: Hop[]
+  /** MTR only: whether the last hop is the target itself */
+  reached?: boolean
+  raw?: string
 }
 
 export interface Quota {
@@ -106,7 +127,15 @@ interface GpResult {
     resolvedAddress?: string | null
     stats?: { min: number | null; avg: number | null; max: number | null; loss: number }
     rawOutput?: string
+    hops?: GpHop[]
   }
+}
+
+interface GpHop {
+  asn: number[]
+  resolvedAddress: string | null
+  resolvedHostname: string | null
+  stats: { min: number; max: number; avg: number; total: number; loss: number; rcv: number; stDev: number }
 }
 
 const round1 = (n: number | null | undefined) => (n == null ? undefined : Math.round(n * 10) / 10)
@@ -124,7 +153,43 @@ function gpRow(r: GpResult, i: number): Row {
   return { ...base, status: 'ok', address: res.resolvedAddress ?? undefined, min: round1(s.min), avg: round1(s.avg), max: round1(s.max), loss: s.loss }
 }
 
+function hopOf(h: GpHop): Hop {
+  const s = h.stats
+  const answered = s.rcv > 0
+  return {
+    address: h.resolvedAddress,
+    hostname: h.resolvedHostname && h.resolvedHostname !== h.resolvedAddress ? h.resolvedHostname : null,
+    asns: h.asn ?? [],
+    loss: s.loss,
+    sent: s.total,
+    rcv: s.rcv,
+    avg: answered ? round1(s.avg) : undefined,
+    min: answered ? round1(s.min) : undefined,
+    max: answered ? round1(s.max) : undefined,
+    stDev: answered ? round1(s.stDev) : undefined,
+  }
+}
+
+/** MTR row: the summary numbers come from the last hop, which is the target when the trace got through */
+function mtrRow(r: GpResult, i: number): Row {
+  const p = r.probe
+  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const res = r.result
+  const hops = (res.hops ?? []).map(hopOf)
+  if (res.status === 'in-progress') return { ...base, hops }
+  const last = hops[hops.length - 1]
+  const address = res.resolvedAddress ?? undefined
+  const reached = !!last && !!address && last.address === address && last.rcv > 0
+  const common = { ...base, hops, reached, address, raw: res.rawOutput }
+  if (res.status !== 'finished' || !reached) {
+    const line = res.rawOutput?.trim().split('\n').pop()
+    return { ...common, status: 'failed', loss: last?.loss ?? 100, error: hops.length ? undefined : line || res.status }
+  }
+  return { ...common, status: 'ok', min: last.min, avg: last.avg, max: last.max, loss: last.loss }
+}
+
 export interface RunOptions {
+  mode: Mode
   target: string
   proto: Proto
   port: number
@@ -137,12 +202,13 @@ export interface RunOptions {
 
 export async function runGlobalping(o: RunOptions): Promise<void> {
   const body = {
-    type: 'ping',
+    type: o.mode,
     target: o.target,
     inProgressUpdates: true,
     locations: o.locations,
     measurementOptions: o.proto === 'tcp' ? { packets: 3, protocol: 'TCP', port: o.port } : { packets: 3 },
   }
+  const toRow = o.mode === 'mtr' ? mtrRow : gpRow
   const res = await fetch(`${GP}/measurements`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders(o.token) },
@@ -160,12 +226,13 @@ export async function runGlobalping(o: RunOptions): Promise<void> {
   const { id } = (await res.json()) as { id: string }
 
   // results stream in with inProgressUpdates; poll until every probe is done
-  for (let i = 0; i < 120; i++) {
+  // MTR traces take noticeably longer than ping, so allow ~2 min before giving up
+  for (let i = 0; i < 180; i++) {
     await sleep(i === 0 ? 300 : 700)
     const r = await fetch(`${GP}/measurements/${id}`, { signal: o.signal })
     if (!r.ok) continue
     const m = (await r.json()) as { status: string; results: GpResult[] }
-    o.onRows(m.results.map(gpRow))
+    o.onRows(m.results.map(toRow))
     if (m.status !== 'in-progress') return
   }
 }

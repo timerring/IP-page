@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, Flag, PageHeader, Skeleton, Table, cx, td } from '../components/ui'
+import { Card, CopyButton, Flag, PageHeader, Skeleton, Table, cx, td } from '../components/ui'
 import { useI18n } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
 import {
@@ -15,6 +15,8 @@ import {
   normalizeTarget,
   runGlobalping,
   type Continent,
+  type Hop,
+  type Mode,
   type Preset,
   type Proto,
   type Quota,
@@ -23,7 +25,8 @@ import {
 import { fromIpSbFamily } from '../lib/sources'
 
 const EXAMPLES = ['cloudflare.com', 'google.com', 'baidu.com', 'github.com', '1.1.1.1', '8.8.8.8']
-const BUDGETS = [10, 20, 30, 50]
+const BUDGETS: Record<Mode, number[]> = { ping: [10, 20, 30, 50], mtr: [1, 3, 5, 10] }
+const DEFAULT_BUDGET: Record<Mode, number> = { ping: 20, mtr: 3 }
 
 const minutesUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 60000))
 const fmt = (n: number | undefined) => (n == null ? '—' : n < 10 ? n.toFixed(1) : String(Math.round(n)))
@@ -112,12 +115,134 @@ function Summary({ rows }: { rows: Row[] }) {
   )
 }
 
+const lossCls = (loss: number) => (loss >= 50 ? 'text-red-500' : loss > 0 ? 'text-amber-600' : 'text-gray-500')
+
+function HopTable({ hops }: { hops: Hop[] }) {
+  const { t } = useI18n()
+  const th = 'px-3 py-1.5 font-medium whitespace-nowrap'
+  const cell = 'px-3 py-1.5 whitespace-nowrap align-top'
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="border-b border-gray-100 text-left text-gray-500">
+            <th className={cx(th, 'w-8 text-right')}>#</th>
+            <th className={th}>{t('lat.mtr.col.host')}</th>
+            <th className={th}>ASN</th>
+            <th className={cx(th, 'text-right')}>{t('lat.col.loss')}</th>
+            <th className={cx(th, 'text-right')}>{t('lat.mtr.col.rcvd')}</th>
+            <th className={cx(th, 'text-right')}>{t('lat.mtr.col.avg')}</th>
+            <th className={cx(th, 'text-right')}>{t('lat.mtr.col.best')}</th>
+            <th className={cx(th, 'text-right')}>{t('lat.mtr.col.worst')}</th>
+            <th className={cx(th, 'text-right')}>{t('lat.mtr.col.stdev')}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-50 font-mono tabular-nums">
+          {hops.map((h, i) => (
+            <tr key={i}>
+              <td className={cx(cell, 'text-right text-gray-400')}>{i + 1}</td>
+              {h.address == null ? (
+                <td className={cx(cell, 'text-gray-400')} colSpan={8}>
+                  * * * <span className="ml-1 font-sans">{t('lat.mtr.noReply')}</span>
+                </td>
+              ) : (
+                <>
+                  <td className={cell}>
+                    <div className="max-w-72 truncate" title={h.hostname ?? h.address}>
+                      {h.hostname ?? h.address}
+                    </div>
+                    {h.hostname && <div className="text-gray-400">{h.address}</div>}
+                  </td>
+                  <td className={cx(cell, 'text-gray-500')}>{h.asns.length ? h.asns.map((a) => `AS${a}`).join(', ') : '—'}</td>
+                  <td className={cx(cell, 'text-right', lossCls(h.loss))}>{h.loss}%</td>
+                  <td className={cx(cell, 'text-right text-gray-500')}>
+                    {h.rcv}/{h.sent}
+                  </td>
+                  <td className={cx(cell, 'text-right font-semibold')}>{fmt(h.avg)}</td>
+                  <td className={cx(cell, 'text-right text-gray-500')}>{fmt(h.min)}</td>
+                  <td className={cx(cell, 'text-right text-gray-500')}>{fmt(h.max)}</td>
+                  <td className={cx(cell, 'text-right text-gray-500')}>{fmt(h.stDev)}</td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
+  const { t, region } = useI18n()
+  const hops = row.hops ?? []
+  return (
+    <Card className="overflow-hidden">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50">
+        <svg viewBox="0 0 20 20" className={cx('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-90')} fill="currentColor">
+          <path d="M7.3 4.3a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4L11.6 10 7.3 5.7a1 1 0 0 1 0-1.4Z" />
+        </svg>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-sm">
+            <Flag cc={row.cc} />
+            <span className="font-medium">{region(row.cc)}</span>
+            <span className="truncate text-gray-500">{row.city}</span>
+          </div>
+          <div className="truncate text-xs text-gray-400">
+            {row.network}
+            {row.asn ? ` · AS${row.asn}` : ''}
+          </div>
+        </div>
+        <div className="shrink-0 text-right">
+          {row.status === 'pending' ? (
+            <span className="text-xs text-gray-400">{hops.length ? t('lat.mtr.tracingN', { n: hops.length }) : t('lat.mtr.tracing')}</span>
+          ) : row.status === 'ok' ? (
+            <div className="flex items-center justify-end gap-1.5">
+              <i className={cx('size-2 rounded-full', latencyTone(row.avg))} />
+              <span className="font-mono text-sm font-semibold tabular-nums">{fmt(row.avg)} ms</span>
+            </div>
+          ) : (
+            <span className="text-xs text-red-500" title={row.error}>
+              {hops.length ? t('lat.mtr.notReached') : t('lat.failed')}
+            </span>
+          )}
+          {row.status !== 'pending' && hops.length > 0 && (
+            <div className="text-xs text-gray-400">
+              {t('lat.mtr.hops', { n: hops.length })}
+              {row.status === 'ok' && (row.loss ?? 0) > 0 && <span className="text-red-500"> · {row.loss}%</span>}
+            </div>
+          )}
+        </div>
+      </button>
+      {open && (
+        <div className="border-t border-gray-100">
+          {hops.length ? (
+            <HopTable hops={hops} />
+          ) : row.status === 'pending' ? (
+            <div className="px-4 py-3">
+              <Skeleton w="60%" />
+            </div>
+          ) : (
+            <p className="px-4 py-3 text-xs text-gray-500">{row.error}</p>
+          )}
+          {row.raw && row.status !== 'pending' && (
+            <div className="flex items-center justify-end gap-1 border-t border-gray-50 px-3 py-1.5 text-xs text-gray-500">
+              {t('lat.mtr.copyRaw')}
+              <CopyButton text={row.raw} />
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export default function Latency() {
   const { t, region } = useI18n()
   const [params, setParams] = useSearchParams()
   const target = normalizeTarget(params.get('target') ?? '')
   const preset = (PRESETS.includes(params.get('preset') as Preset) ? params.get('preset') : 'world') as Preset
-  const budget = BUDGETS.includes(Number(params.get('n'))) ? Number(params.get('n')) : 20
+  const mode: Mode = params.get('mode') === 'mtr' ? 'mtr' : 'ping'
+  const budget = BUDGETS[mode].includes(Number(params.get('n'))) ? Number(params.get('n')) : DEFAULT_BUDGET[mode]
   const proto: Proto = params.get('proto') === 'tcp' ? 'tcp' : 'icmp'
   const port = Number(params.get('port')) || 443
   const custom = params.get('loc') ?? ''
@@ -133,6 +258,8 @@ export default function Latency() {
   const [quota, setQuota] = useState<Quota | undefined>()
   const [sort, setSort] = useState<'latency' | 'location'>('latency')
   const [nonce, setNonce] = useState(0)
+  // MTR cards the user flipped away from their default (open when there are at most 3 probes)
+  const [flipped, setFlipped] = useState<Set<string>>(new Set())
   const my4 = useAsync((s) => fromIpSbFamily(4, s), [])
 
   useEffect(() => setInput(params.get('target') ?? ''), [params])
@@ -178,6 +305,7 @@ export default function Latency() {
     const ctrl = new AbortController()
     const signal = ctrl.signal
     setRows([])
+    setFlipped(new Set())
     setError(null)
     setRunning(true)
 
@@ -189,12 +317,12 @@ export default function Latency() {
       return t('lat.err.generic', { msg: e.message })
     }
 
-    runGlobalping({ target, proto, port, locations, token: token || undefined, signal, onRows: setRows, onQuota: setQuota })
+    runGlobalping({ mode, target, proto, port, locations, token: token || undefined, signal, onRows: setRows, onQuota: setQuota })
       .catch((e) => !signal.aborted && setError(describe(e)))
       .finally(() => !signal.aborted && setRunning(false))
     return () => ctrl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, nonce])
+  }, [target, nonce, mode])
 
   const done = rows.filter((r) => r.status !== 'pending').length
   const shown = useMemo(() => {
@@ -209,12 +337,40 @@ export default function Latency() {
   }, [rows, sort, region])
   const scale = Math.max(150, ...rows.map((r) => r.avg ?? 0))
   const lowQuota = quota != null && quota.remaining < estimate
+  const defaultOpen = rows.length <= 3
+  const isOpen = (key: string) => defaultOpen !== flipped.has(key)
+  const allOpen = rows.length > 0 && rows.every((r) => isOpen(r.key))
+  const toggle = (key: string) =>
+    setFlipped((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const setAll = (open: boolean) => setFlipped(open === defaultOpen ? new Set() : new Set(rows.map((r) => r.key)))
 
   return (
     <>
       <PageHeader title={t('nav.latency.title')}>{t('lat.desc')}</PageHeader>
 
       <Card className="mb-4 p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div role="tablist" className="inline-flex rounded-lg bg-gray-100 p-0.5 text-sm">
+            {(['ping', 'mtr'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => mode !== m && update({ mode: m === 'mtr' ? 'mtr' : null, n: null })}
+                className={cx('rounded-md px-3 py-1 font-medium', mode === m ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900')}
+              >
+                {m === 'ping' ? 'Ping' : 'MTR'}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-gray-500">{t(mode === 'mtr' ? 'lat.mode.mtrHint' : 'lat.mode.pingHint')}</span>
+        </div>
         <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
           <input
             value={input}
@@ -241,8 +397,8 @@ export default function Latency() {
             </select>
           </Field>
           <Field label={t('lat.probes')}>
-            <select value={budget} onChange={(e) => update({ n: e.target.value === '20' ? null : e.target.value })} className={selectCls}>
-              {BUDGETS.map((b) => (
+            <select value={budget} onChange={(e) => update({ n: Number(e.target.value) === DEFAULT_BUDGET[mode] ? null : e.target.value })} className={selectCls}>
+              {BUDGETS[mode].map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
@@ -338,6 +494,11 @@ export default function Latency() {
                   {t(`lat.sort.${s}`)}
                 </button>
               ))}
+              {mode === 'mtr' && rows.length > 0 && (
+                <button type="button" onClick={() => setAll(!allOpen)} className="ml-2 hover:text-gray-900">
+                  {t(allOpen ? 'lat.mtr.collapseAll' : 'lat.mtr.expandAll')}
+                </button>
+              )}
               {!running && (
                 <button type="button" onClick={() => setNonce((n) => n + 1)} className="ml-2 hover:text-gray-900">
                   {t('common.rerun')}
@@ -345,64 +506,78 @@ export default function Latency() {
               )}
             </span>
           </div>
-          <Table
-            head={[
-              { label: t('lat.col.location'), minW: 180 },
-              { label: t('lat.col.network'), minW: 160 },
-              { label: t('lat.col.latency'), minW: 220 },
-              { label: t('lat.col.loss') },
-            ]}
-          >
-            {rows.length === 0 &&
-              Array.from({ length: Math.min(estimate, 8) }, (_, i) => (
-                <tr key={i}>
-                  <td className={td} colSpan={4}>
-                    <Skeleton w="60%" />
+          {mode === 'mtr' ? (
+            <div className="space-y-2">
+              {rows.length === 0 &&
+                Array.from({ length: Math.min(estimate, 5) }, (_, i) => (
+                  <Card key={i} className="px-4 py-3">
+                    <Skeleton w="40%" />
+                  </Card>
+                ))}
+              {shown.map((r) => (
+                <MtrCard key={r.key} row={r} open={isOpen(r.key)} onToggle={() => toggle(r.key)} />
+              ))}
+            </div>
+          ) : (
+            <Table
+              head={[
+                { label: t('lat.col.location'), minW: 180 },
+                { label: t('lat.col.network'), minW: 160 },
+                { label: t('lat.col.latency'), minW: 220 },
+                { label: t('lat.col.loss') },
+              ]}
+            >
+              {rows.length === 0 &&
+                Array.from({ length: Math.min(estimate, 8) }, (_, i) => (
+                  <tr key={i}>
+                    <td className={td} colSpan={4}>
+                      <Skeleton w="60%" />
+                    </td>
+                  </tr>
+                ))}
+              {shown.map((r) => (
+                <tr key={r.key}>
+                  <td className={td}>
+                    <div className="flex items-center gap-1.5">
+                      <Flag cc={r.cc} />
+                      <span>{region(r.cc)}</span>
+                    </div>
+                    <div className="text-xs text-gray-400">{r.city}</div>
                   </td>
+                  <td className={cx(td, 'max-w-60')}>
+                    <div className="truncate text-xs" title={r.network}>
+                      {r.network ?? ''}
+                    </div>
+                    <div className="font-mono text-xs text-gray-400">{r.asn ? `AS${r.asn}` : ''}</div>
+                  </td>
+                  <td className={td}>
+                    {r.status === 'pending' ? (
+                      <Skeleton w="8rem" />
+                    ) : r.status === 'failed' ? (
+                      <span className="text-xs text-red-500" title={r.error}>
+                        {t('lat.failed')}
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <span className="w-14 text-right font-mono font-semibold tabular-nums">{fmt(r.avg)}</span>
+                        <div className="min-w-16 flex-1">
+                          <LatencyBar row={r} scale={scale} />
+                        </div>
+                        <span className="font-mono text-xs text-gray-400 tabular-nums" title={r.address ? t('lat.resolved', { ip: r.address }) : undefined}>
+                          {fmt(r.min)} / {fmt(r.max)}
+                        </span>
+                      </div>
+                    )}
+                  </td>
+                  <td className={cx(td, 'font-mono text-xs tabular-nums', (r.loss ?? 0) > 0 && 'text-red-500')}>{r.loss == null ? '' : `${r.loss}%`}</td>
                 </tr>
               ))}
-            {shown.map((r) => (
-              <tr key={r.key}>
-                <td className={td}>
-                  <div className="flex items-center gap-1.5">
-                    <Flag cc={r.cc} />
-                    <span>{region(r.cc)}</span>
-                  </div>
-                  <div className="text-xs text-gray-400">{r.city}</div>
-                </td>
-                <td className={cx(td, 'max-w-60')}>
-                  <div className="truncate text-xs" title={r.network}>
-                    {r.network ?? ''}
-                  </div>
-                  <div className="font-mono text-xs text-gray-400">{r.asn ? `AS${r.asn}` : ''}</div>
-                </td>
-                <td className={td}>
-                  {r.status === 'pending' ? (
-                    <Skeleton w="8rem" />
-                  ) : r.status === 'failed' ? (
-                    <span className="text-xs text-red-500" title={r.error}>
-                      {t('lat.failed')}
-                    </span>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <span className="w-14 text-right font-mono font-semibold tabular-nums">{fmt(r.avg)}</span>
-                      <div className="min-w-16 flex-1">
-                        <LatencyBar row={r} scale={scale} />
-                      </div>
-                      <span className="font-mono text-xs text-gray-400 tabular-nums" title={r.address ? t('lat.resolved', { ip: r.address }) : undefined}>
-                        {fmt(r.min)} / {fmt(r.max)}
-                      </span>
-                    </div>
-                  )}
-                </td>
-                <td className={cx(td, 'font-mono text-xs tabular-nums', (r.loss ?? 0) > 0 && 'text-red-500')}>{r.loss == null ? '' : `${r.loss}%`}</td>
-              </tr>
-            ))}
-          </Table>
+            </Table>
+          )}
         </>
       )}
 
-      <p className="mt-4 text-xs leading-relaxed text-gray-500">{t('lat.note')}</p>
+      <p className="mt-4 text-xs leading-relaxed text-gray-500">{t(mode === 'mtr' ? 'lat.mtr.note' : 'lat.note')}</p>
     </>
   )
 }
