@@ -4,7 +4,55 @@ export type Continent = 'AF' | 'AS' | 'EU' | 'NA' | 'OC' | 'SA'
 export const CONTINENTS: Continent[] = ['AS', 'EU', 'NA', 'SA', 'OC', 'AF']
 
 export type Proto = 'icmp' | 'tcp'
-export type Mode = 'ping' | 'mtr'
+export type Mode = 'ping' | 'mtr' | 'http' | 'dns'
+export const MODES: Mode[] = ['ping', 'mtr', 'http', 'dns']
+
+export type HttpMethod = 'HEAD' | 'GET'
+export const HTTP_METHODS: HttpMethod[] = ['HEAD', 'GET']
+export type HttpProto = 'HTTPS' | 'HTTP' | 'HTTP2'
+export const HTTP_PROTOS: HttpProto[] = ['HTTPS', 'HTTP', 'HTTP2']
+
+export const DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'SOA', 'HTTPS', 'SRV', 'PTR'] as const
+export type DnsType = (typeof DNS_TYPES)[number]
+
+/** HTTP mode: what one probe got back */
+export interface HttpInfo {
+  code: number
+  codeName?: string
+  /** ms spent in each phase; a phase that did not happen (TLS on plain HTTP) is undefined */
+  dns?: number
+  tcp?: number
+  tls?: number
+  firstByte?: number
+  download?: number
+  headers?: string
+  cert?: {
+    /** whether the probe trusts the certificate chain */
+    authorized: boolean
+    protocol?: string
+    cipher?: string
+    issuer?: string
+    subject?: string
+    /** epoch ms */
+    expiresAt?: number
+  }
+}
+
+export interface DnsAnswer {
+  name: string
+  type: string
+  ttl: number
+  value: string
+}
+
+/** DNS mode: what one probe's resolver answered */
+export interface DnsInfo {
+  /** DNS response code name: NOERROR, NXDOMAIN, SERVFAIL… */
+  code: string
+  answers: DnsAnswer[]
+  /** resolver address, or null when the probe used a resolver on its private network */
+  resolver: string | null
+}
 
 /** One hop of an MTR trace */
 export interface Hop {
@@ -40,6 +88,10 @@ export interface Row {
   hops?: Hop[]
   /** MTR only: whether the last hop is the target itself */
   reached?: boolean
+  /** HTTP only; `avg` then holds the total request time */
+  http?: HttpInfo
+  /** DNS only; `avg` then holds the query time */
+  dns?: DnsInfo
   raw?: string
 }
 
@@ -128,7 +180,26 @@ interface GpResult {
     stats?: { min: number | null; avg: number | null; max: number | null; loss: number }
     rawOutput?: string
     hops?: GpHop[]
+    // http and dns
+    statusCode?: number | null
+    statusCodeName?: string | null
+    timings?: Partial<Record<'total' | 'dns' | 'tcp' | 'tls' | 'firstByte' | 'download', number | null>>
+    // http
+    rawHeaders?: string | null
+    tls?: GpTls | null
+    // dns
+    answers?: DnsAnswer[]
+    resolver?: string
   }
+}
+
+interface GpTls {
+  authorized: boolean
+  protocol?: string
+  cipherName?: string
+  expiresAt?: string
+  issuer?: { O?: string; CN?: string }
+  subject?: { CN?: string }
 }
 
 interface GpHop {
@@ -188,11 +259,138 @@ function mtrRow(r: GpResult, i: number): Row {
   return { ...common, status: 'ok', min: last.min, avg: last.avg, max: last.max, loss: last.loss }
 }
 
+const ms = (n: number | null | undefined) => n ?? undefined
+const lastLine = (raw: string | undefined) => raw?.trim().split('\n').pop()
+
+/** HTTP row: any HTTP response counts as an answer, whatever its status code */
+function httpRow(r: GpResult, i: number): Row {
+  const p = r.probe
+  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const res = r.result
+  if (res.status === 'in-progress') return base
+  const address = res.resolvedAddress ?? undefined
+  if (res.statusCode == null) return { ...base, status: 'failed', address, error: lastLine(res.rawOutput) || res.status, raw: res.rawOutput }
+  const tm = res.timings ?? {}
+  const c = res.tls
+  const expires = c?.expiresAt ? Date.parse(c.expiresAt) : NaN
+  return {
+    ...base,
+    status: 'ok',
+    address,
+    avg: ms(tm.total),
+    raw: res.rawOutput,
+    http: {
+      code: res.statusCode,
+      codeName: res.statusCodeName ?? undefined,
+      dns: ms(tm.dns),
+      tcp: ms(tm.tcp),
+      tls: ms(tm.tls),
+      firstByte: ms(tm.firstByte),
+      download: ms(tm.download),
+      headers: res.rawHeaders ?? undefined,
+      cert: c
+        ? {
+            authorized: c.authorized,
+            protocol: c.protocol,
+            cipher: c.cipherName,
+            issuer: [c.issuer?.O, c.issuer?.CN].filter(Boolean).join(' · ') || undefined,
+            subject: c.subject?.CN,
+            expiresAt: Number.isNaN(expires) ? undefined : expires,
+          }
+        : undefined,
+    },
+  }
+}
+
+/** DNS row: an NXDOMAIN or an empty answer is still an answer from the resolver */
+function dnsRow(r: GpResult, i: number): Row {
+  const p = r.probe
+  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const res = r.result
+  if (res.status === 'in-progress') return base
+  if (res.statusCode == null) return { ...base, status: 'failed', error: lastLine(res.rawOutput) || res.status, raw: res.rawOutput }
+  return {
+    ...base,
+    status: 'ok',
+    avg: ms(res.timings?.total),
+    raw: res.rawOutput,
+    dns: {
+      code: res.statusCodeName || `RCODE ${res.statusCode}`,
+      answers: res.answers ?? [],
+      resolver: !res.resolver || res.resolver === 'private' ? null : res.resolver,
+    },
+  }
+}
+
+/** The answers a DNS row is judged by: records of the asked type, or everything when there are none (e.g. only a CNAME) */
+export function dnsValues(row: Row, type: string): string[] {
+  const all = row.dns?.answers ?? []
+  const own = all.filter((a) => a.type === type)
+  return (own.length ? own : all).map((a) => a.value)
+}
+
+/**
+ * Whether a probe's result counts as a success: a reply for ping and MTR, a 2xx/3xx response for HTTP,
+ * at least one record for DNS.
+ */
+export function isGood(row: Row): boolean {
+  if (row.status !== 'ok') return false
+  if (row.http) return row.http.code < 400
+  if (row.dns) return row.dns.code === 'NOERROR' && row.dns.answers.length > 0
+  return true
+}
+
+export interface HttpTarget {
+  host: string
+  port?: number
+  path: string
+  query: string
+  /** only set when the user typed one */
+  scheme?: 'http' | 'https'
+}
+
+/** Read what people paste in HTTP mode: a full URL, or host[:port][/path][?query] */
+export function parseHttpTarget(input: string): HttpTarget | null {
+  let s = input.trim()
+  if (!s) return null
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(s)
+  if (!hasScheme) {
+    // a bare IPv6 address needs brackets before URL can read it
+    const host = s.split(/[/?#]/)[0]
+    if (!host.startsWith('[') && (host.match(/:/g) ?? []).length > 1) s = `[${host}]${s.slice(host.length)}`
+  }
+  try {
+    const u = new URL(hasScheme ? s : `https://${s}`)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()
+    if (!host) return null
+    return {
+      host,
+      port: u.port ? Number(u.port) : undefined,
+      path: u.pathname || '/',
+      query: u.search.slice(1),
+      scheme: hasScheme ? (u.protocol === 'http:' ? 'http' : 'https') : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** The scheme-less form kept in the address bar: host[:port][/path][?query] */
+export function formatHttpTarget(t: HttpTarget): string {
+  const host = t.host.includes(':') ? `[${t.host}]` : t.host
+  const path = t.path !== '/' || t.query ? t.path : ''
+  return `${host}${t.port ? `:${t.port}` : ''}${path}${t.query ? `?${t.query}` : ''}`
+}
+
 export interface RunOptions {
   mode: Mode
+  /** bare host or IP; for HTTP the rest of the URL goes in `http` */
   target: string
   proto: Proto
   port: number
+  http?: { method: HttpMethod; protocol: HttpProto; port?: number; path: string; query: string }
+  dns?: { type: DnsType; resolver?: string }
   locations: Location[]
   token?: string
   signal: AbortSignal
@@ -201,14 +399,22 @@ export interface RunOptions {
 }
 
 export async function runGlobalping(o: RunOptions): Promise<void> {
-  const body = {
-    type: o.mode,
-    target: o.target,
-    inProgressUpdates: true,
-    locations: o.locations,
-    measurementOptions: o.proto === 'tcp' ? { packets: 3, protocol: 'TCP', port: o.port } : { packets: 3 },
+  let measurementOptions: Record<string, unknown>
+  if (o.mode === 'http') {
+    const h = o.http ?? { method: 'HEAD', protocol: 'HTTPS', path: '/', query: '' }
+    // Globalping rejects an empty query string, so leave it out
+    measurementOptions = {
+      protocol: h.protocol,
+      ...(h.port ? { port: h.port } : {}),
+      request: { method: h.method, path: h.path || '/', ...(h.query ? { query: h.query } : {}) },
+    }
+  } else if (o.mode === 'dns') {
+    measurementOptions = { query: { type: o.dns?.type ?? 'A' }, ...(o.dns?.resolver ? { resolver: o.dns.resolver } : {}) }
+  } else {
+    measurementOptions = o.proto === 'tcp' ? { packets: 3, protocol: 'TCP', port: o.port } : { packets: 3 }
   }
-  const toRow = o.mode === 'mtr' ? mtrRow : gpRow
+  const body = { type: o.mode, target: o.target, inProgressUpdates: true, locations: o.locations, measurementOptions }
+  const toRow = { ping: gpRow, mtr: mtrRow, http: httpRow, dns: dnsRow }[o.mode]
   const res = await fetch(`${GP}/measurements`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders(o.token) },
@@ -248,7 +454,7 @@ export function normalizeTarget(input: string): string {
   } catch {
     /* keep as typed */
   }
-  s = s.replace(/^\[(.*)\]$/, '$1').split('/')[0]
+  s = s.split(/[/?#]/)[0].replace(/^\[([^\]]*)\](:\d*)?$/, '$1')
   // host:port (but not a bare IPv6 address)
   if ((s.match(/:/g) ?? []).length === 1) s = s.split(':')[0]
   return s.replace(/\.$/, '').toLowerCase()
@@ -262,6 +468,9 @@ export function latencyTone(ms: number | undefined): string {
   if (ms < 300) return 'bg-orange-500'
   return 'bg-rose-500'
 }
+
+/** Colour for a request time: `scale` stretches the ping thresholds for slower kinds of measurement */
+export const timeTone = (ms: number | undefined, scale = 1) => latencyTone(ms == null ? undefined : ms / scale)
 
 export function median(xs: number[]): number | undefined {
   if (!xs.length) return
