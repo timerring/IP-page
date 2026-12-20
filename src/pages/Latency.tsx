@@ -1,21 +1,32 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, CopyButton, Flag, PageHeader, Skeleton, Table, cx, td } from '../components/ui'
 import { useI18n } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
 import {
   CONTINENTS,
+  DNS_TYPES,
   GlobalpingError,
+  HTTP_METHODS,
+  HTTP_PROTOS,
+  MODES,
   PRESETS,
   buildLocations,
+  dnsValues,
   estimateProbes,
   fetchQuota,
-  latencyTone,
+  formatHttpTarget,
+  isGood,
   median,
   normalizeTarget,
+  parseHttpTarget,
   runGlobalping,
+  timeTone,
   type Continent,
+  type DnsType,
   type Hop,
+  type HttpMethod,
+  type HttpProto,
   type Mode,
   type Preset,
   type Proto,
@@ -24,12 +35,28 @@ import {
 } from '../lib/latency'
 import { fromIpSbFamily } from '../lib/sources'
 
-const EXAMPLES = ['cloudflare.com', 'google.com', 'baidu.com', 'github.com', '1.1.1.1', '8.8.8.8']
-const BUDGETS: Record<Mode, number[]> = { ping: [10, 20, 30, 50], mtr: [1, 3, 5, 10] }
-const DEFAULT_BUDGET: Record<Mode, number> = { ping: 20, mtr: 3 }
+const HOSTS = ['cloudflare.com', 'google.com', 'baidu.com', 'github.com']
+const EXAMPLES: Record<Mode, string[]> = {
+  ping: [...HOSTS, '1.1.1.1', '8.8.8.8'],
+  mtr: [...HOSTS, '1.1.1.1', '8.8.8.8'],
+  http: [...HOSTS, 'www.wikipedia.org', 'example.com'],
+  dns: [...HOSTS, 'www.taobao.com', 'www.netflix.com'],
+}
+const BUDGETS: Record<Mode, number[]> = { ping: [10, 20, 30, 50], mtr: [1, 3, 5, 10], http: [5, 10, 20, 30], dns: [10, 20, 30, 50] }
+const DEFAULT_BUDGET: Record<Mode, number> = { ping: 20, mtr: 3, http: 10, dns: 20 }
+const MODE_LABEL: Record<Mode, string> = { ping: 'Ping', mtr: 'MTR', http: 'HTTP', dns: 'DNS' }
+/** A full HTTP request includes DNS, TCP and TLS, so its time is judged on a 4x looser scale than a ping */
+const TONE_SCALE: Record<Mode, number> = { ping: 1, mtr: 1, http: 4, dns: 1 }
+/** Full width of the time bar when every probe is faster than this (ms) */
+const BAR_FLOOR: Record<Mode, number> = { ping: 150, mtr: 150, http: 600, dns: 150 }
+const NOTE = { ping: 'lat.note', mtr: 'lat.mtr.note', http: 'lat.http.note', dns: 'lat.dns.note' } as const
+const HINT = { ping: 'lat.mode.pingHint', mtr: 'lat.mode.mtrHint', http: 'lat.mode.httpHint', dns: 'lat.mode.dnsHint' } as const
+const PLACEHOLDER = { ping: 'lat.placeholder', mtr: 'lat.placeholder', http: 'lat.http.placeholder', dns: 'lat.dns.placeholder' } as const
+const REACH = { ping: 'lat.sum.reach', mtr: 'lat.sum.reach', http: 'lat.sum.httpOk', dns: 'lat.sum.dnsOk' } as const
 
 const minutesUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 60000))
-const fmt = (n: number | undefined) => (n == null ? '—' : n < 10 ? n.toFixed(1) : String(Math.round(n)))
+// DNS and HTTP timings are whole milliseconds, so a cached answer comes back as 0
+const fmt = (n: number | undefined) => (n == null ? '—' : n === 0 ? '<1' : n < 10 ? n.toFixed(1) : String(Math.round(n)))
 
 function Chip({ onClick, active, children }: { onClick: () => void; active?: boolean; children: ReactNode }) {
   return (
@@ -57,20 +84,91 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function LatencyBar({ row, scale }: { row: Row; scale: number }) {
+function LatencyBar({ row, scale, tone = 1 }: { row: Row; scale: number; tone?: number }) {
   if (row.status !== 'ok' || row.avg == null) return <div className="h-1.5 w-full rounded-full bg-gray-100" />
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-      <div className={cx('h-full rounded-full', latencyTone(row.avg))} style={{ width: `${Math.max(3, Math.min(100, (row.avg / scale) * 100))}%` }} />
+      <div className={cx('h-full rounded-full', timeTone(row.avg, tone))} style={{ width: `${Math.max(3, Math.min(100, (row.avg / scale) * 100))}%` }} />
     </div>
   )
 }
 
-function Summary({ rows }: { rows: Row[] }) {
+const codeCls = (code: number) =>
+  code < 300
+    ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+    : code < 400
+      ? 'bg-sky-50 text-sky-700 ring-sky-200'
+      : code < 500
+        ? 'bg-amber-50 text-amber-700 ring-amber-200'
+        : 'bg-rose-50 text-rose-700 ring-rose-200'
+
+function Badge({ className, children, title }: { className: string; children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className={cx('inline-flex items-center rounded-full px-2 py-0.5 font-mono text-xs font-medium ring-1 ring-inset', className)}>
+      {children}
+    </span>
+  )
+}
+
+const HttpCode = ({ code, name }: { code: number; name?: string }) => (
+  <Badge className={codeCls(code)} title={name}>
+    {code}
+  </Badge>
+)
+
+/** How many probes gave each distinct answer: the quickest way to see whether regions disagree */
+function Tally({ label, items }: { label: string; items: Array<{ key: string; node: ReactNode; n: number }> }) {
+  const { t } = useI18n()
+  const [all, setAll] = useState(false)
+  if (!items.length) return null
+  const sorted = [...items].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key))
+  const shown = all ? sorted : sorted.slice(0, 10)
+  return (
+    <div className="mt-4 border-t border-gray-100 pt-3">
+      <div className="mb-2 text-xs text-gray-500">{label}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {shown.map(({ key, node, n }) => (
+          <span key={key} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs ring-1 ring-gray-200 ring-inset">
+            <span className="truncate font-mono">{node}</span>
+            <span className="shrink-0 text-gray-400">×{n}</span>
+          </span>
+        ))}
+        {sorted.length > shown.length && (
+          <button type="button" onClick={() => setAll(true)} className="text-xs text-blue-600 hover:underline">
+            {t('asn.more', { n: sorted.length - shown.length })}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Count the probes behind each key; a probe counts once per key */
+function tally(rows: Row[], keysOf: (r: Row) => string[]): Array<{ key: string; n: number }> {
+  const m = new Map<string, number>()
+  for (const r of rows) for (const k of new Set(keysOf(r))) m.set(k, (m.get(k) ?? 0) + 1)
+  return [...m].map(([key, n]) => ({ key, n }))
+}
+
+function Summary({ rows, mode, qtype }: { rows: Row[]; mode: Mode; qtype: DnsType }) {
   const { t, region } = useI18n()
   const ok = rows.filter((r) => r.status === 'ok' && r.avg != null)
   const done = rows.filter((r) => r.status !== 'pending').length
   if (!ok.length) return null
+  const good = rows.filter(isGood).length
+  const tone = TONE_SCALE[mode]
+  const codes = mode === 'http' ? tally(ok, (r) => (r.http ? [String(r.http.code)] : [])) : []
+  const ips = mode === 'http' ? tally(ok, (r) => (r.address ? [r.address] : [])) : []
+  // DNS: an error code or an empty answer is tallied next to the records, so a region that gets nothing stands out
+  const answers =
+    mode === 'dns'
+      ? tally(ok, (r) => {
+          if (!r.dns) return []
+          if (r.dns.code !== 'NOERROR') return [r.dns.code]
+          const v = dnsValues(r, qtype)
+          return v.length ? v : ['']
+        })
+      : []
   const sorted = [...ok].sort((a, b) => a.avg! - b.avg!)
   const fastest = sorted[0]
   const slowest = sorted[sorted.length - 1]
@@ -91,7 +189,7 @@ function Summary({ rows }: { rows: Row[] }) {
   return (
     <Card className="mb-4 p-4">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label={t('lat.sum.reach')} value={`${ok.length} / ${done}`} />
+        <Stat label={t(REACH[mode])} value={`${good} / ${done}`} />
         <Stat label={t('lat.sum.fastest')} value={`${fmt(fastest.avg)} ms`} sub={<><Flag cc={fastest.cc} /> {where(fastest)}</>} />
         <Stat label={t('lat.sum.median')} value={`${fmt(median(ok.map((r) => r.avg!)))} ms`} />
         <Stat label={t('lat.sum.slowest')} value={`${fmt(slowest.avg)} ms`} sub={<><Flag cc={slowest.cc} /> {where(slowest)}</>} />
@@ -102,7 +200,7 @@ function Summary({ rows }: { rows: Row[] }) {
           <div className="flex flex-wrap gap-2">
             {byCont.map(({ c, n, avg }) => (
               <span key={c} className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs ring-1 ring-gray-200 ring-inset">
-                <i className={cx('size-2 rounded-full', latencyTone(avg))} />
+                <i className={cx('size-2 rounded-full', timeTone(avg, tone))} />
                 {t(`lat.cont.${c}`)}
                 <span className="font-semibold tabular-nums">{fmt(avg)} ms</span>
                 <span className="text-gray-400">×{n}</span>
@@ -111,7 +209,174 @@ function Summary({ rows }: { rows: Row[] }) {
           </div>
         </div>
       )}
+      <Tally
+        label={t('lat.sum.codes')}
+        items={codes.map(({ key, n }) => ({ key, n, node: <span className={cx('rounded px-1', codeCls(Number(key)))}>{key}</span> }))}
+      />
+      {ips.length > 1 && <Tally label={t('lat.sum.ips')} items={ips.map(({ key, n }) => ({ key, n, node: key }))} />}
+      <Tally
+        label={t('lat.sum.answers')}
+        items={answers.map(({ key, n }) => ({ key, n, node: key || <span className="font-sans text-gray-500">{t('lat.dns.noRecords')}</span> }))}
+      />
     </Card>
+  )
+}
+
+const Chevron = ({ open }: { open: boolean }) => (
+  <svg viewBox="0 0 20 20" className={cx('size-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-90')} fill="currentColor" aria-hidden>
+    <path d="M7.3 4.3a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4L11.6 10 7.3 5.7a1 1 0 0 1 0-1.4Z" />
+  </svg>
+)
+
+/** The location and network cells every table mode starts with; `open` adds the expand arrow */
+function ProbeCells({ row, open }: { row: Row; open?: boolean }) {
+  const { region } = useI18n()
+  return (
+    <>
+      <td className={td}>
+        <div className="flex items-center gap-2">
+          {open != null && (
+            <button type="button" aria-expanded={open} aria-label={`${region(row.cc)} ${row.city}`} className="-ml-1 rounded p-0.5 hover:bg-gray-200">
+              <Chevron open={open} />
+            </button>
+          )}
+          <div>
+            <div className="flex items-center gap-1.5">
+              <Flag cc={row.cc} />
+              <span>{region(row.cc)}</span>
+            </div>
+            <div className="text-xs text-gray-400">{row.city}</div>
+          </div>
+        </div>
+      </td>
+      <td className={cx(td, 'max-w-60')}>
+        <div className="truncate text-xs" title={row.network}>
+          {row.network ?? ''}
+        </div>
+        <div className="font-mono text-xs text-gray-400">{row.asn ? `AS${row.asn}` : ''}</div>
+      </td>
+    </>
+  )
+}
+
+function TimeCell({ row, scale, tone }: { row: Row; scale: number; tone: number }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-14 text-right font-mono font-semibold tabular-nums">{fmt(row.avg)}</span>
+      <div className="min-w-16 flex-1">
+        <LatencyBar row={row} scale={scale} tone={tone} />
+      </div>
+    </div>
+  )
+}
+
+function RawCopy({ text }: { text: string }) {
+  const { t } = useI18n()
+  return (
+    <div className="flex items-center justify-end gap-1 text-xs text-gray-500">
+      {t('lat.mtr.copyRaw')}
+      <CopyButton text={text} />
+    </div>
+  )
+}
+
+const dl = 'grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs'
+
+function HttpDetail({ row }: { row: Row }) {
+  const { t, locale } = useI18n()
+  const h = row.http
+  if (!h) return <p className="text-xs break-words whitespace-normal text-gray-500">{row.error}</p>
+  const phases = [
+    { label: 'DNS', ms: h.dns, cls: 'bg-sky-400' },
+    { label: 'TCP', ms: h.tcp, cls: 'bg-indigo-400' },
+    { label: 'TLS', ms: h.tls, cls: 'bg-violet-400' },
+    { label: t('lat.http.firstByte'), ms: h.firstByte, cls: 'bg-amber-400' },
+    { label: t('lat.http.download'), ms: h.download, cls: 'bg-emerald-400' },
+  ].filter((p): p is { label: string; ms: number; cls: string } => p.ms != null)
+  const sum = phases.reduce((a, p) => a + p.ms, 0)
+  const c = h.cert
+  const daysLeft = c?.expiresAt == null ? undefined : Math.floor((c.expiresAt - Date.now()) / 864e5)
+  return (
+    <div className="space-y-3 whitespace-normal">
+      {phases.length > 0 && (
+        <div>
+          {sum > 0 && (
+            <div className="mb-2 flex h-2 max-w-xl overflow-hidden rounded-full bg-gray-100">
+              {phases.map((p) => (
+                <div key={p.label} className={p.cls} style={{ width: `${(p.ms / sum) * 100}%` }} />
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+            {phases.map((p) => (
+              <span key={p.label} className="inline-flex items-center gap-1.5">
+                <i className={cx('size-2 rounded-full', p.cls)} />
+                {p.label}
+                <span className="font-mono font-semibold tabular-nums">{fmt(p.ms)} ms</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {c && (
+        <dl className={dl}>
+          <dt className="text-gray-500">TLS</dt>
+          <dd className="font-mono">{[c.protocol, c.cipher].filter(Boolean).join(' · ')}</dd>
+          <dt className="text-gray-500">{t('lat.http.cert')}</dt>
+          <dd>
+            <span className="font-mono">{c.subject ?? '—'}</span>
+            {c.issuer && <span className="text-gray-500"> · {c.issuer}</span>}
+            {!c.authorized && <span className="ml-2 text-red-500">{t('lat.http.untrusted')}</span>}
+          </dd>
+          {c.expiresAt != null && daysLeft != null && (
+            <>
+              <dt className="text-gray-500">{t('lat.http.expires')}</dt>
+              <dd className={cx(daysLeft < 0 ? 'text-red-500' : daysLeft < 15 && 'text-amber-600')}>
+                {new Date(c.expiresAt).toLocaleDateString(locale)} · {daysLeft < 0 ? t('lat.http.expired') : t('lat.http.daysLeft', { n: daysLeft })}
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
+      {h.headers && (
+        <div>
+          <div className="mb-1 flex items-center gap-1 text-xs text-gray-500">
+            {t('lat.http.headers')}
+            <CopyButton text={h.headers} />
+          </div>
+          <pre className="max-h-56 overflow-auto rounded-lg bg-white p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap ring-1 ring-gray-200 ring-inset">{h.headers}</pre>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DnsDetail({ row }: { row: Row }) {
+  const { t } = useI18n()
+  const d = row.dns
+  if (!d) return <p className="text-xs break-words whitespace-normal text-gray-500">{row.error}</p>
+  return (
+    <div className="space-y-2 whitespace-normal">
+      {d.answers.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="text-xs">
+            <tbody className="font-mono">
+              {d.answers.map((a, i) => (
+                <tr key={i}>
+                  <td className="py-0.5 pr-4 align-top text-gray-500">{a.name}</td>
+                  <td className="py-0.5 pr-4 align-top text-gray-500 tabular-nums">{a.ttl}</td>
+                  <td className="py-0.5 pr-4 align-top text-gray-500">{a.type}</td>
+                  <td className="py-0.5 align-top break-all">{a.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-xs text-gray-500">{d.code === 'NOERROR' ? t('lat.dns.noRecords') : d.code}</p>
+      )}
+      {row.raw && <RawCopy text={row.raw} />}
+    </div>
   )
 }
 
@@ -197,7 +462,7 @@ function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: (
             <span className="text-xs text-gray-400">{hops.length ? t('lat.mtr.tracingN', { n: hops.length }) : t('lat.mtr.tracing')}</span>
           ) : row.status === 'ok' ? (
             <div className="flex items-center justify-end gap-1.5">
-              <i className={cx('size-2 rounded-full', latencyTone(row.avg))} />
+              <i className={cx('size-2 rounded-full', timeTone(row.avg))} />
               <span className="font-mono text-sm font-semibold tabular-nums">{fmt(row.avg)} ms</span>
             </div>
           ) : (
@@ -225,9 +490,8 @@ function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: (
             <p className="px-4 py-3 text-xs text-gray-500">{row.error}</p>
           )}
           {row.raw && row.status !== 'pending' && (
-            <div className="flex items-center justify-end gap-1 border-t border-gray-50 px-3 py-1.5 text-xs text-gray-500">
-              {t('lat.mtr.copyRaw')}
-              <CopyButton text={row.raw} />
+            <div className="border-t border-gray-50 px-3 py-1.5">
+              <RawCopy text={row.raw} />
             </div>
           )}
         </div>
@@ -239,9 +503,18 @@ function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: (
 export default function Latency() {
   const { t, region } = useI18n()
   const [params, setParams] = useSearchParams()
-  const target = normalizeTarget(params.get('target') ?? '')
   const preset = (PRESETS.includes(params.get('preset') as Preset) ? params.get('preset') : 'world') as Preset
-  const mode: Mode = params.get('mode') === 'mtr' ? 'mtr' : 'ping'
+  const mode: Mode = MODES.includes(params.get('mode') as Mode) ? (params.get('mode') as Mode) : 'ping'
+  const rawTarget = params.get('target') ?? ''
+  // HTTP keeps the port, path and query of what was typed; the other modes only want the host
+  const httpTarget = useMemo(() => (mode === 'http' ? parseHttpTarget(rawTarget) : null), [mode, rawTarget])
+  const target = mode === 'http' ? (httpTarget ? formatHttpTarget(httpTarget) : '') : normalizeTarget(rawTarget)
+  const method: HttpMethod = HTTP_METHODS.find((m) => m === params.get('method')?.toUpperCase()) ?? 'HEAD'
+  const hpParam: HttpProto = HTTP_PROTOS.find((p) => p === params.get('hp')?.toUpperCase()) ?? 'HTTPS'
+  // a scheme in a shared link wins over the protocol setting when the two disagree
+  const httpProto: HttpProto = httpTarget?.scheme === 'http' ? 'HTTP' : httpTarget?.scheme === 'https' && hpParam === 'HTTP' ? 'HTTPS' : hpParam
+  const qtype: DnsType = DNS_TYPES.find((q) => q === params.get('type')?.toUpperCase()) ?? 'A'
+  const resolver = params.get('resolver') ?? ''
   const budget = BUDGETS[mode].includes(Number(params.get('n'))) ? Number(params.get('n')) : DEFAULT_BUDGET[mode]
   const proto: Proto = params.get('proto') === 'tcp' ? 'tcp' : 'icmp'
   const port = Number(params.get('port')) || 443
@@ -250,6 +523,7 @@ export default function Latency() {
   const [input, setInput] = useState(params.get('target') ?? '')
   const [customInput, setCustomInput] = useState(custom)
   const [portInput, setPortInput] = useState(String(port))
+  const [resolverInput, setResolverInput] = useState(resolver)
   const [invalid, setInvalid] = useState(false)
   const [token, setToken] = usePersistentState('globalping-token', '')
   const [rows, setRows] = useState<Row[]>([])
@@ -258,7 +532,8 @@ export default function Latency() {
   const [quota, setQuota] = useState<Quota | undefined>()
   const [sort, setSort] = useState<'latency' | 'location'>('latency')
   const [nonce, setNonce] = useState(0)
-  // MTR cards the user flipped away from their default (open when there are at most 3 probes)
+  // rows the user flipped away from their default: MTR cards start open when there are at most 3 probes,
+  // HTTP and DNS details start closed
   const [flipped, setFlipped] = useState<Set<string>>(new Set())
   const my4 = useAsync((s) => fromIpSbFamily(4, s), [])
 
@@ -285,15 +560,28 @@ export default function Latency() {
   }
 
   const go = (raw: string) => {
+    const loc = preset === 'custom' ? customInput.trim() : null
+    if (mode === 'http') {
+      const h = parseHttpTarget(raw)
+      setInvalid(!h)
+      if (!h) return
+      const tg = formatHttpTarget(h)
+      setInput(tg)
+      // a typed scheme decides between plain HTTP and TLS; HTTPS vs HTTP/2 stays as selected
+      const hp: Record<string, string | null> = h.scheme === 'http' ? { hp: 'http' } : h.scheme === 'https' && httpProto === 'HTTP' ? { hp: null } : {}
+      update({ target: tg, loc, ...hp }, true)
+      return
+    }
     const tg = normalizeTarget(raw)
     setInvalid(!tg)
     if (!tg) return
     setInput(tg)
+    if (mode === 'dns') {
+      update({ target: tg, loc, resolver: resolverInput.trim() || null }, true)
+      return
+    }
     const p = Number(portInput)
-    update(
-      { target: tg, loc: preset === 'custom' ? customInput.trim() : null, port: proto === 'tcp' && p > 0 && p < 65536 && p !== 443 ? String(p) : null },
-      true,
-    )
+    update({ target: tg, loc, port: proto === 'tcp' && p > 0 && p < 65536 && p !== 443 ? String(p) : null }, true)
   }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -317,7 +605,19 @@ export default function Latency() {
       return t('lat.err.generic', { msg: e.message })
     }
 
-    runGlobalping({ mode, target, proto, port, locations, token: token || undefined, signal, onRows: setRows, onQuota: setQuota })
+    runGlobalping({
+      mode,
+      target: httpTarget ? httpTarget.host : target,
+      proto,
+      port,
+      http: httpTarget ? { method, protocol: httpProto, port: httpTarget.port, path: httpTarget.path, query: httpTarget.query } : undefined,
+      dns: { type: qtype, resolver: resolver || undefined },
+      locations,
+      token: token || undefined,
+      signal,
+      onRows: setRows,
+      onQuota: setQuota,
+    })
       .catch((e) => !signal.aborted && setError(describe(e)))
       .finally(() => !signal.aborted && setRunning(false))
     return () => ctrl.abort()
@@ -335,9 +635,10 @@ export default function Latency() {
           a.city.localeCompare(b.city),
     )
   }, [rows, sort, region])
-  const scale = Math.max(150, ...rows.map((r) => r.avg ?? 0))
+  const scale = Math.max(BAR_FLOOR[mode], ...rows.map((r) => r.avg ?? 0))
+  const tone = TONE_SCALE[mode]
   const lowQuota = quota != null && quota.remaining < estimate
-  const defaultOpen = rows.length <= 3
+  const defaultOpen = mode === 'mtr' && rows.length <= 3
   const isOpen = (key: string) => defaultOpen !== flipped.has(key)
   const allOpen = rows.length > 0 && rows.every((r) => isOpen(r.key))
   const toggle = (key: string) =>
@@ -356,26 +657,26 @@ export default function Latency() {
       <Card className="mb-4 p-4">
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <div role="tablist" className="inline-flex rounded-lg bg-gray-100 p-0.5 text-sm">
-            {(['ping', 'mtr'] as const).map((m) => (
+            {MODES.map((m) => (
               <button
                 key={m}
                 type="button"
                 role="tab"
                 aria-selected={mode === m}
-                onClick={() => mode !== m && update({ mode: m === 'mtr' ? 'mtr' : null, n: null })}
+                onClick={() => mode !== m && update({ mode: m === 'ping' ? null : m, n: null })}
                 className={cx('rounded-md px-3 py-1 font-medium', mode === m ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900')}
               >
-                {m === 'ping' ? 'Ping' : 'MTR'}
+                {MODE_LABEL[m]}
               </button>
             ))}
           </div>
-          <span className="text-xs text-gray-500">{t(mode === 'mtr' ? 'lat.mode.mtrHint' : 'lat.mode.pingHint')}</span>
+          <span className="text-xs text-gray-500">{t(HINT[mode])}</span>
         </div>
         <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t('lat.placeholder')}
+            placeholder={t(PLACEHOLDER[mode])}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -405,13 +706,60 @@ export default function Latency() {
               ))}
             </select>
           </Field>
-          <Field label={t('lat.proto')}>
-            <select value={proto} onChange={(e) => update({ proto: e.target.value === 'tcp' ? 'tcp' : null })} className={selectCls}>
-              <option value="icmp">ICMP</option>
-              <option value="tcp">TCP</option>
-            </select>
-          </Field>
-          {proto === 'tcp' && (
+          {mode === 'http' && (
+            <>
+              <Field label={t('lat.http.method')}>
+                <select value={method} onChange={(e) => update({ method: e.target.value === 'HEAD' ? null : e.target.value })} className={selectCls}>
+                  {HTTP_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t('lat.proto')}>
+                <select value={httpProto} onChange={(e) => update({ hp: e.target.value === 'HTTPS' ? null : e.target.value.toLowerCase(), ...(httpTarget?.scheme ? { target } : {}) })} className={selectCls}>
+                  <option value="HTTPS">HTTPS</option>
+                  <option value="HTTP">HTTP</option>
+                  <option value="HTTP2">HTTP/2</option>
+                </select>
+              </Field>
+            </>
+          )}
+          {mode === 'dns' && (
+            <>
+              <Field label={t('lat.dns.type')}>
+                <select value={qtype} onChange={(e) => update({ type: e.target.value === 'A' ? null : e.target.value })} className={selectCls}>
+                  {DNS_TYPES.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t('lat.dns.resolver')}>
+                <input
+                  value={resolverInput}
+                  onChange={(e) => setResolverInput(e.target.value)}
+                  onBlur={() => update({ resolver: resolverInput.trim() || null })}
+                  placeholder={t('lat.dns.resolverPlaceholder')}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  className={cx(selectCls, 'w-44 font-mono')}
+                />
+              </Field>
+            </>
+          )}
+          {(mode === 'ping' || mode === 'mtr') && (
+            <Field label={t('lat.proto')}>
+              <select value={proto} onChange={(e) => update({ proto: e.target.value === 'tcp' ? 'tcp' : null })} className={selectCls}>
+                <option value="icmp">ICMP</option>
+                <option value="tcp">TCP</option>
+              </select>
+            </Field>
+          )}
+          {(mode === 'ping' || mode === 'mtr') && proto === 'tcp' && (
             <Field label={t('lat.port')}>
               <input
                 value={portInput}
@@ -435,7 +783,7 @@ export default function Latency() {
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-          {my4.data && (
+          {my4.data && (mode === 'ping' || mode === 'mtr') && (
             <>
               <span className="mr-0.5">{t('calc.myIps')}</span>
               <Chip onClick={() => go(my4.data!.ip)} active={target === my4.data.ip}>
@@ -444,7 +792,7 @@ export default function Latency() {
             </>
           )}
           <span className="mr-0.5 ml-1">{t('calc.examples')}</span>
-          {EXAMPLES.map((ex) => (
+          {EXAMPLES[mode].map((ex) => (
             <Chip key={ex} onClick={() => go(ex)} active={target === ex}>
               {ex}
             </Chip>
@@ -483,7 +831,7 @@ export default function Latency() {
 
       {target && (rows.length > 0 || running) && (
         <>
-          <Summary rows={rows} />
+          <Summary rows={rows} mode={mode} qtype={qtype} />
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
             <span>
               {rows.length ? t('lat.progress', { done, total: rows.length }) : t('lat.running')}
@@ -518,6 +866,94 @@ export default function Latency() {
                 <MtrCard key={r.key} row={r} open={isOpen(r.key)} onToggle={() => toggle(r.key)} />
               ))}
             </div>
+          ) : mode === 'http' || mode === 'dns' ? (
+            <Table
+              head={
+                mode === 'http'
+                  ? [
+                      { label: t('lat.col.location'), minW: 200 },
+                      { label: t('lat.col.network'), minW: 160 },
+                      { label: t('lat.col.status') },
+                      { label: t('lat.col.time'), minW: 180 },
+                      { label: t('lat.col.ip') },
+                    ]
+                  : [
+                      { label: t('lat.col.location'), minW: 200 },
+                      { label: t('lat.col.network'), minW: 160 },
+                      { label: t('lat.col.answers'), minW: 200 },
+                      { label: t('lat.dns.resolver') },
+                      { label: t('lat.col.queryTime'), minW: 160 },
+                    ]
+              }
+            >
+              {rows.length === 0 &&
+                Array.from({ length: Math.min(estimate, 8) }, (_, i) => (
+                  <tr key={i}>
+                    <td className={td} colSpan={5}>
+                      <Skeleton w="60%" />
+                    </td>
+                  </tr>
+                ))}
+              {shown.map((r) => {
+                const open = r.status !== 'pending' && isOpen(r.key)
+                const values = dnsValues(r, qtype)
+                const failed = (
+                  <span className="font-sans text-xs text-red-500" title={r.error}>
+                    {t('common.failed')}
+                  </span>
+                )
+                return (
+                  <Fragment key={r.key}>
+                    <tr onClick={r.status === 'pending' ? undefined : () => toggle(r.key)} className={cx(r.status !== 'pending' && 'cursor-pointer hover:bg-gray-50')}>
+                      <ProbeCells row={r} open={r.status === 'pending' ? undefined : open} />
+                      {r.status === 'pending' ? (
+                        <td className={td} colSpan={3}>
+                          <Skeleton w="8rem" />
+                        </td>
+                      ) : mode === 'http' ? (
+                        <>
+                          <td className={td}>{r.http ? <HttpCode code={r.http.code} name={r.http.codeName} /> : failed}</td>
+                          <td className={td}>{r.http && <TimeCell row={r} scale={scale} tone={tone} />}</td>
+                          <td className={cx(td, 'font-mono text-xs')}>{r.address ?? ''}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className={cx(td, 'font-mono text-xs')}>
+                            {!r.dns ? (
+                              failed
+                            ) : r.dns.code !== 'NOERROR' ? (
+                              <Badge className="bg-amber-50 text-amber-700 ring-amber-200">{r.dns.code}</Badge>
+                            ) : values.length === 0 ? (
+                              <span className="font-sans text-gray-500">{t('lat.dns.noRecords')}</span>
+                            ) : (
+                              <>
+                                {values.slice(0, 3).map((v, i) => (
+                                  <div key={i} className="max-w-80 truncate" title={v}>
+                                    {v}
+                                  </div>
+                                ))}
+                                {values.length > 3 && <div className="font-sans text-gray-400">{t('asn.more', { n: values.length - 3 })}</div>}
+                              </>
+                            )}
+                          </td>
+                          <td className={cx(td, 'text-xs')}>
+                            {r.dns && (r.dns.resolver ? <span className="font-mono">{r.dns.resolver}</span> : <span className="text-gray-500">{t('lat.dns.local')}</span>)}
+                          </td>
+                          <td className={td}>{r.dns && <TimeCell row={r} scale={scale} tone={tone} />}</td>
+                        </>
+                      )}
+                    </tr>
+                    {open && (
+                      <tr>
+                        <td colSpan={5} className="bg-gray-50/70 px-4 py-3">
+                          {mode === 'http' ? <HttpDetail row={r} /> : <DnsDetail row={r} />}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </Table>
           ) : (
             <Table
               head={[
@@ -537,19 +973,7 @@ export default function Latency() {
                 ))}
               {shown.map((r) => (
                 <tr key={r.key}>
-                  <td className={td}>
-                    <div className="flex items-center gap-1.5">
-                      <Flag cc={r.cc} />
-                      <span>{region(r.cc)}</span>
-                    </div>
-                    <div className="text-xs text-gray-400">{r.city}</div>
-                  </td>
-                  <td className={cx(td, 'max-w-60')}>
-                    <div className="truncate text-xs" title={r.network}>
-                      {r.network ?? ''}
-                    </div>
-                    <div className="font-mono text-xs text-gray-400">{r.asn ? `AS${r.asn}` : ''}</div>
-                  </td>
+                  <ProbeCells row={r} />
                   <td className={td}>
                     {r.status === 'pending' ? (
                       <Skeleton w="8rem" />
@@ -577,7 +1001,7 @@ export default function Latency() {
         </>
       )}
 
-      <p className="mt-4 text-xs leading-relaxed text-gray-500">{t(mode === 'mtr' ? 'lat.mtr.note' : 'lat.note')}</p>
+      <p className="mt-4 text-xs leading-relaxed text-gray-500">{t(NOTE[mode])}</p>
     </>
   )
 }
