@@ -266,8 +266,7 @@ function CliCard() {
 export default function Home() {
   const { t, rich } = useI18n()
   const [hideIp, setHideIp] = usePersistentState('hide-ip', false)
-  const [hideDomestic, setHideDomestic] = usePersistentState('hide-domestic', false)
-  const [hideIntl, setHideIntl] = usePersistentState('hide-intl', false)
+  const [hideResults, setHideResults] = usePersistentState('hide-results', false)
   const [showMap, setShowMap] = usePersistentState('show-map', true)
   const [showInfo, setShowInfo] = useState(false)
   const [round, setRound] = useState(0)
@@ -287,9 +286,26 @@ export default function Home() {
           <FamilyBlock family={6} hideIp={hideIp} showMap={showMap} />
         </Card>
         <Card className="flex flex-col p-5">
-          <div className="divide-y divide-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-100 pb-3">
+            <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={t(showInfo ? 'home.hideInfo' : 'home.showInfo')} aria-expanded={showInfo} className="-ml-1 rounded-full p-1 text-gray-500 hover:bg-gray-100">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+            </button>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Switch label={t('home.hideIp')} checked={hideIp} onChange={setHideIp} />
+              <Switch label={t('home.hideResults')} checked={hideResults} onChange={setHideResults} />
+              <Switch label={t('home.showMap')} checked={showMap} onChange={setShowMap} />
+            </div>
+          </div>
+          {showInfo && (
+            <div className="space-y-1 border-b border-gray-100 py-3 text-xs leading-relaxed text-gray-500">
+              <p>{t('home.info1')}</p>
+              <p>{t('home.info2')}</p>
+              <p>{t('home.info3')}</p>
+            </div>
+          )}
+          <div className="divide-y divide-gray-100 pt-3">
             {SOURCES.map((s, i) => (
-              <SourceRow key={i} {...s} hideIp={hideIp} hidden={s.kind === 'domestic' ? hideDomestic : hideIntl} />
+              <SourceRow key={i} {...s} hideIp={hideIp} hidden={hideResults} />
             ))}
           </div>
           <p className="mt-auto pt-3 text-xs text-gray-500">
@@ -300,27 +316,6 @@ export default function Home() {
           </p>
         </Card>
       </div>
-
-      <Card className="mt-4 px-5 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setShowInfo((v) => !v)} aria-label={t(showInfo ? 'home.hideInfo' : 'home.showInfo')} className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
-          </button>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Switch label={t('home.hideIp')} checked={hideIp} onChange={setHideIp} />
-            <Switch label={t('home.hideDomestic')} checked={hideDomestic} onChange={setHideDomestic} />
-            <Switch label={t('home.hideIntl')} checked={hideIntl} onChange={setHideIntl} />
-            <Switch label={t('home.showMap')} checked={showMap} onChange={setShowMap} />
-          </div>
-        </div>
-        {showInfo && (
-          <div className="mt-3 space-y-1 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
-            <p>{t('home.info1')}</p>
-            <p>{t('home.info2')}</p>
-            <p>{t('home.info3')}</p>
-          </div>
-        )}
-      </Card>
 
       <Card className="mt-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
