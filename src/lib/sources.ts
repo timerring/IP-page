@@ -23,6 +23,13 @@ export async function fromIpCn(signal?: AbortSignal): Promise<SourceResult> {
   return { ip: m[1], geo: m[2].trim() }
 }
 
+/** IPIP.net：服务器在中国大陆，location 依次是国家、省、市、区县、运营商 */
+export async function fromIpip(signal?: AbortSignal): Promise<SourceResult> {
+  const d = await fetchJson<{ ret?: string; data?: { ip?: string; location?: string[] } }>('https://myip.ipip.net/json', { signal })
+  if (d.ret !== 'ok' || !d.data?.ip) throw new Error('Parse error')
+  return { ip: d.data.ip, geo: joinGeo(...(d.data.location ?? [])) }
+}
+
 export interface CfGeo {
   ip: string
   colo?: string
@@ -61,6 +68,23 @@ interface IpinfoJson {
 export async function fromIpinfo(signal?: AbortSignal): Promise<SourceResult> {
   const d = await fetchJson<IpinfoJson>('https://ipinfo.io/json', { signal })
   return { ip: d.ip, countryCode: d.country, geo: joinGeo(d.country, d.city, d.org) }
+}
+
+interface IpwhoisJson {
+  ip?: string
+  success?: boolean
+  message?: string
+  country_code?: string
+  region?: string
+  city?: string
+  connection?: { asn?: number; org?: string; isp?: string }
+}
+
+export async function fromIpwhois(signal?: AbortSignal): Promise<SourceResult> {
+  const d = await fetchJson<IpwhoisJson>('https://ipwho.is/', { signal })
+  if (d.success === false || !d.ip) throw new Error(d.message || 'Lookup failed')
+  const c = d.connection
+  return { ip: d.ip, countryCode: d.country_code, geo: joinGeo(d.country_code, d.region, d.city, c?.asn ? `AS${c.asn}` : undefined, c?.org || c?.isp) }
 }
 
 export interface IpSbSelf {
