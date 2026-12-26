@@ -8,7 +8,7 @@ import { useAsync, usePersistentState } from '../lib/hooks'
 import { joinGeo, maskIP } from '../lib/ip'
 import { sleep, timeRequest } from '../lib/net'
 import { browserTimeZone, formatOffset, timeIn, tzOffsetMinutes } from '../lib/tz'
-import { fromCloudflare, fromIp138, fromIpCn, fromIpSbFamily, fromIpinfo, type SourceResult } from '../lib/sources'
+import { fromCloudflare, fromIp138, fromIpCn, fromIpSbFamily, fromIpinfo, fromIpip, fromIpwhois, type SourceResult } from '../lib/sources'
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -135,8 +135,10 @@ function FamilyBlock({ family, hideIp, showMap }: { family: 4 | 6; hideIp: boole
 const SOURCES: Array<{ name: Label; kind: TagKind; fn: (s: AbortSignal) => Promise<SourceResult> }> = [
   { name: 'iP138.com', kind: 'domestic', fn: fromIp138 },
   { name: ['brand.ipcn'], kind: 'domestic', fn: fromIpCn },
+  { name: 'IPIP.net', kind: 'domestic', fn: fromIpip },
   { name: 'Cloudflare', kind: 'international', fn: fromCloudflare },
   { name: 'IPinfo.io', kind: 'international', fn: fromIpinfo },
+  { name: 'ipwho.is', kind: 'international', fn: fromIpwhois },
 ]
 
 function SourceRow({ name, kind, fn, hideIp, hidden }: (typeof SOURCES)[number] & { hideIp: boolean; hidden: boolean }) {
