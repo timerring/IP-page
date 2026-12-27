@@ -9,14 +9,22 @@
 | 多出口 IP 查询 | `/multi` | 通过 WebSocket 向全球 Ookla Speedtest 服务器发送 `GETIP`，汇总各地看到的出口 IP |
 | CDN 命中节点 | `/cdn-node-lookup` | 请求各 CDN 的测试资源，从响应头解析边缘节点 |
 | DNS 出口查询 | `/dns-exit-lookup` | 网易 nstool、阿里、ip-api EDNS、Fastly、Surfshark、BrowserLeaks、ipleak.net 的 DNS 泄漏检测 |
-| WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
-| IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API 外都由访问者浏览器直连；对照 9 家云厂商自己公布的 IP 段（`public/cloud/`），标出地址属于哪家云、哪个区域和服务；对比地址的注册国（RIPEstat 的 RIR 分配记录，浏览器直连）与各数据源的定位国，标出一致 / 不一致；也可以输入域名，由浏览器经 DoH 解析后选择地址查询 |
+| WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址；另检查隐私加固（内网地址是否被 mDNS 隐藏、WebRTC 公网地址与网页出口是否一致）和 NAT 类型（同一本地端口查询多个 STUN 服务器，比较各自看到的公网地址和端口；浏览器内无法区分三种锥型 NAT） |
+| 全球延迟 | `/latency` | 浏览器直连 Globalping 公开接口，由其志愿者探针网络从各大洲 / 国家发起测量，四种模式：Ping（ICMP 或 TCP）、MTR、HTTP、DNS；MTR 结果可把路由画在地图上，各跳的位置依次取已加载的离线库、ipwho.is、GeoJS |
+| IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API、ipapi.is 经本站 `/api/lookup` 转发外，都由访问者浏览器直连；把各数据源给出的坐标画在同一张地图上，标出偏离多数的数据源；对照 9 家云厂商自己公布的 IP 段（`public/cloud/`），标出地址属于哪家云、哪个区域和服务；对比地址的注册国（RIPEstat 的 RIR 分配记录，浏览器直连）与各数据源的定位国，标出一致 / 不一致；显示地址的反向解析（PTR）并正向验证；ASN 与路由信息（RIPEstat，含上游拓扑和前缀宣告历史）；也可以输入域名，由浏览器经 DoH 解析后选择地址查询 |
+| Whois | `/whois?q=` | 本站 `/api/whois`：按 IANA 引导注册表找到权威 RDAP 服务器查询域名、IP / 网段、AS 号；没有 RDAP 的域名后缀（.cn、.de、.io 等）回退到 43 端口 WHOIS（先问 `whois.iana.org` 得到该后缀的服务器）；结果边缘缓存 1 小时 |
 | 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
 | 云区域延迟 | `/cloud-latency` | 浏览器直接请求 AWS、Google Cloud、Azure、阿里云、腾讯云部署在各区域内的接口（DynamoDB、Cloud Storage 区域端点、认知服务、OSS、COS），首次请求建立连接后取随后 4 次中最快的一次；区域列表在 `src/lib/cloudLatency.ts` |
+| 连接安全 | `/connection-security` | 6 项检查，全部是浏览器实际发出的请求：TLS 1.3、ECH、抗量子密钥交换（读 `crypto.cloudflare.com` 的 trace）；HTTP/3（请求几个支持 HTTP/3 的站点）；DNSSEC 校验（成对加载签名正确与故意签错的域名）；RPKI 路由过滤（`valid` / `invalid.rpki.isbgpsafeyet.com`） |
+| 广告拦截测试 | `/adblock-test` | 逐个请求 59 个常见的广告、统计分析、社交追踪、错误监控、设备厂商遥测地址（`src/lib/adblock.ts`），统计被拦下的比例；请求不带 Cookie，另请求两个正常站点作对照，避免把断网误判成拦截 |
+| 浏览器指纹 | `/fingerprint` | 在浏览器内采集绘图、音频、字体、屏幕、语言、时区等特征并计算指纹 ID（`src/lib/fingerprint.ts`），每项采集两次以标出浏览器加了随机噪声的特征；另显示服务器收到的请求头（本站 `/api/request` 回显，去掉了边缘节点添加的头） |
 | 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |
 | 泄漏体检 | `/leak-check` | 复用身份画像检测的采集结果，不需要选目标国家：比对网页出口、IPv4 / IPv6 出口、WebRTC 公网与内网地址、海外站点看到的 DNS 解析器、设备时区，给出「泄漏 / 注意 / 正常」。解析器归属优先用检测服务自带的描述，同网段只查一次 |
+| DNS 解析对比 | `/dns-compare` | 用 13 个国内外公共 DNS（阿里、DNSPod、360、Cloudflare、Google、Quad9 等）经 DoH 解析同一域名，对比结果、耗时和 DNSSEC 校验；支持 A、AAAA、CNAME、MX、NS、TXT、HTTPS、CAA、SOA。其中 8 个由浏览器直连，不发 CORS 头的 5 个（360、OpenDNS、AdGuard、NextDNS、TWNIC）经本站 `/api/doh` 转发，并带上访问者的 /24（或 /56）网段作为 EDNS Client Subnet |
 | ASN 档案 | `/asn?asn=` | 自有 `/api/asn` 汇总 Cloudflare Radar（网络信息、流量构成、连接质量、全部前缀及 RPKI 状态）和 CAIDA AS Rank（全球排名、客户锥）；浏览器直接查询 RIPEstat（上下游邻居）和 PeeringDB（交换中心、数据中心） |
+| IP 计算器 | `/ip-calc` | 输入 IPv4 / IPv6 地址、CIDR、地址范围、网段列表或纯数字，自动识别类型，给出网络 / 广播地址、各种写法、子网划分、范围转 CIDR、地址类型等；全部在浏览器本地计算（`src/lib/ipcalc.ts`） |
 | IP 段导出 | `/ip-ranges?q=` | 输入 AS 号或两位国家代码（可多个），由浏览器直连 RIPEstat 取该网络当前宣告的前缀，或注册在该国的地址空间；合并重叠和相邻网段后，输出为 CIDR、Clash、Surge / Loon、sing-box、ipset、nftables、nginx geo、MikroTik 格式，可复制或下载。按国家导出的是注册地，不是实际使用地 |
+| MAC 查询 | `/mac-lookup` | 查 MAC 地址的厂商和地址类型，支持各种写法、OUI 前缀、EUI-64、带 EUI-64 接口标识的 IPv6 地址，也可粘贴整段 arp / ip neigh / 交换机表；数据是 IEEE 官方注册库（`public/oui/`），在浏览器本地查询 |
 | 全球断网事件 | `/outages` | 本站 `/api/outages` 合并 Cloudflare Radar 的「已核实中断」与「流量异常」两个接口（最近 30 天），按主体和开始时间去重，边缘缓存 15 分钟；需要配置 `CLOUDFLARE_RADAR_TOKEN`，数据按 CC BY-NC 4.0 授权 |
 | 网站封锁检测 | `/censorship?q=` | 本站 `/api/censorship` 代查 OONI 公开聚合接口（web_connectivity，按国家 × 封锁方式分组），前端依次查询 `www.` 与裸域名两个主机名后合并，按异常占比把各国分为「确认被封锁 / 很可能被封锁 / 部分干扰」；OONI 数据库约 10 秒超时，热门域名查不动 30 天时自动回退到 14 天、7 天；成功结果边缘缓存 12 小时，失败缓存 10 分钟 |
 
@@ -79,6 +87,9 @@ npm run dev:cf     # 构建并用 wrangler 本地模拟 Cloudflare Pages（含 F
 
 `public/servers.json` 是 Ookla Speedtest 公开服务器列表（`[host, 城市, 国家代码, 运营商]`，约 5600 台），
 由 `speedtest.net/api/js/servers` 按国家批量查询得到。该接口会拦截机房 IP，需要在普通浏览器环境下更新。
+
+`public/oui/` 是 IEEE 官方的 MAC 地址分配注册库（MA-L、MA-M、MA-S、CID 四个表，约 5.5 万条），MAC 查询页用它查厂商。按分配记录的哈希分成 256 片，每次查询只下载几个小文件；`meta.json` 记录更新日期和各表条数。
+更新方法：`node scripts/build-oui.mjs`（从 `standards-oui.ieee.org` 下载并重新生成）。
 
 `public/cloud/` 是云厂商自己公布的 IP 段（AWS、Google Cloud、Azure、Oracle Cloud、Cloudflare、Fastly、DigitalOcean、Linode、Vultr，约 3.7 万条），
 IP 洞察页的「云厂商归属」用它判断一个地址属于哪家云、哪个区域、哪项服务。IPv4 按首个字节、IPv6 按前 16 位分片，每次查询只下载一个文件。
