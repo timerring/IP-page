@@ -37,6 +37,8 @@ const zhCN: Messages = {
   'nav.outages.title': '全球断网事件',
   'nav.cen': '封锁检测',
   'nav.cen.title': '网站封锁检测',
+  'nav.cloudLat': '云区域延迟',
+  'nav.cloudLat.title': '云区域延迟测试',
   'nav.menu': '导航',
   'nav.language': '语言',
   'pwa.install': '安装应用',
@@ -1138,6 +1140,24 @@ const zhCN: Messages = {
   'out.level.REGIONAL': '局部地区',
   'out.level.NETWORK': '单个网络',
   'out.level.PLATFORM': '平台',
+
+  // cloud region latency
+  'cr.desc': '从你的浏览器测量到 AWS、Google Cloud、Azure、阿里云、腾讯云各个区域的延迟，在购买服务器之前找出离你最近的区域。测试完全在浏览器内进行。',
+  'cr.start': '开始测试',
+  'cr.progress': '{done} / {total} 个区域',
+  'cr.best': '各家最快的区域',
+  'cr.col.provider': '云厂商',
+  'cr.col.location': '位置',
+  'cr.col.region': '区域',
+  'cr.col.latency': '延迟',
+  'cr.waiting': '等待中…',
+  'cr.unreachable': '无法连接',
+  'cr.note': '原理：浏览器向各云厂商部署在区域内的接口发送 HTTPS 请求。第一次请求只用来建立连接，不计入结果；显示的数值是随后 {n} 次请求中最快的一次，接近一次网络往返的时间。结果反映的是你当前所在的网络（包括正在使用的代理或 VPN），通常比 ICMP ping 高几毫秒。中国大陆的区域从境外可能无法连接，反之亦然。',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': '阿里云',
+  'cr.p.tencent': '腾讯云',
 }
 
 export default zhCN

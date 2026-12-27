@@ -20,6 +20,7 @@ const Latency = lazy(() => import('./pages/Latency'))
 const MacLookup = lazy(() => import('./pages/MacLookup'))
 const Outages = lazy(() => import('./pages/Outages'))
 const Censorship = lazy(() => import('./pages/Censorship'))
+const CloudLatency = lazy(() => import('./pages/CloudLatency'))
 const SpeedTest = lazy(() => import('./pages/SpeedTest'))
 const Persona = lazy(() => import('./pages/Persona'))
 const ConnSecurity = lazy(() => import('./pages/ConnSecurity'))
@@ -59,6 +60,7 @@ export default function App() {
             <Route path="persona" element={<Persona />} />
             <Route path="connection-security" element={<ConnSecurity />} />
             <Route path="latency" element={<Latency />} />
+            <Route path="cloud-latency" element={<CloudLatency />} />
             <Route path="speed-test" element={<SpeedTest />} />
             <Route path="outages" element={<Outages />} />
             <Route path="censorship" element={<Censorship />} />

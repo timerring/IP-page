@@ -37,6 +37,8 @@ const zhTW: Messages = {
   'nav.outages.title': '全球斷網事件',
   'nav.cen': '封鎖檢測',
   'nav.cen.title': '網站封鎖檢測',
+  'nav.cloudLat': '雲端區域延遲',
+  'nav.cloudLat.title': '雲端區域延遲測試',
   'nav.menu': '導覽',
   'nav.language': '語言',
   'pwa.install': '安裝應用程式',
@@ -1138,6 +1140,24 @@ const zhTW: Messages = {
   'out.level.REGIONAL': '局部地區',
   'out.level.NETWORK': '單一網路',
   'out.level.PLATFORM': '平台',
+
+  // cloud region latency
+  'cr.desc': '從你的瀏覽器測量到 AWS、Google Cloud、Azure、阿里雲、騰訊雲各個區域的延遲，在租用伺服器之前找出離你最近的區域。測試完全在瀏覽器內進行。',
+  'cr.start': '開始測試',
+  'cr.progress': '{done} / {total} 個區域',
+  'cr.best': '各家最快的區域',
+  'cr.col.provider': '雲端供應商',
+  'cr.col.location': '位置',
+  'cr.col.region': '區域',
+  'cr.col.latency': '延遲',
+  'cr.waiting': '等待中…',
+  'cr.unreachable': '無法連線',
+  'cr.note': '原理：瀏覽器向各雲端供應商部署在區域內的端點發送 HTTPS 請求。第一次請求只用來建立連線，不計入結果；顯示的數值是隨後 {n} 次請求中最快的一次，接近一次網路往返的時間。結果反映的是你目前所在的網路（包括正在使用的代理或 VPN），通常比 ICMP ping 高幾毫秒。中國大陸的區域從境外可能無法連線，反之亦然。',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': '阿里雲',
+  'cr.p.tencent': '騰訊雲',
 }
 
 export default zhTW

@@ -37,6 +37,8 @@ const ru: Messages = {
   'nav.outages.title': 'Сбои интернета в мире',
   'nav.cen': 'Блокировки',
   'nav.cen.title': 'Проверка блокировки сайта',
+  'nav.cloudLat': 'Облачные регионы',
+  'nav.cloudLat.title': 'Тест задержки до облачных регионов',
   'nav.menu': 'Меню',
   'nav.language': 'Язык',
   'pwa.install': 'Установить',
@@ -1138,6 +1140,24 @@ const ru: Messages = {
   'out.level.REGIONAL': 'Отдельный регион',
   'out.level.NETWORK': 'Одна сеть',
   'out.level.PLATFORM': 'Платформа',
+
+  // cloud region latency
+  'cr.desc': 'Измерьте задержку от вашего браузера до каждого региона AWS, Google Cloud, Azure, Alibaba Cloud и Tencent Cloud, чтобы найти ближайший регион перед арендой сервера. Тест полностью выполняется в браузере.',
+  'cr.start': 'Начать тест',
+  'cr.progress': '{done} / {total} регионов',
+  'cr.best': 'Ближайший регион каждого провайдера',
+  'cr.col.provider': 'Провайдер',
+  'cr.col.location': 'Расположение',
+  'cr.col.region': 'Регион',
+  'cr.col.latency': 'Задержка',
+  'cr.waiting': 'Ожидание…',
+  'cr.unreachable': 'Недоступен',
+  'cr.note': 'Как это работает: браузер отправляет HTTPS-запросы к конечной точке, которую провайдер держит внутри региона. Первый запрос только открывает соединение и не учитывается; показано самое быстрое из следующих {n}, что близко к одному сетевому обходу туда и обратно. Результаты отражают сеть, в которой вы находитесь сейчас, включая прокси или VPN, и обычно на несколько миллисекунд выше ICMP-пинга. Регионы материкового Китая могут быть недоступны из-за рубежа, и наоборот.',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 }
 
 export default ru

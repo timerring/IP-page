@@ -37,6 +37,8 @@ const ko: Messages = {
   'nav.outages.title': '전 세계 인터넷 장애',
   'nav.cen': '검열 확인',
   'nav.cen.title': '웹사이트 검열 확인',
+  'nav.cloudLat': '클라우드 리전',
+  'nav.cloudLat.title': '클라우드 리전 지연 시간 테스트',
   'nav.menu': '메뉴',
   'nav.language': '언어',
   'pwa.install': '앱 설치',
@@ -1138,6 +1140,24 @@ const ko: Messages = {
   'out.level.REGIONAL': '일부 지역',
   'out.level.NETWORK': '단일 네트워크',
   'out.level.PLATFORM': '플랫폼',
+
+  // cloud region latency
+  'cr.desc': '브라우저에서 AWS, Google Cloud, Azure, Alibaba Cloud, Tencent Cloud의 모든 리전까지 지연 시간을 측정해, 서버를 빌리기 전에 가장 가까운 리전을 찾습니다. 테스트는 모두 브라우저 안에서 실행됩니다.',
+  'cr.start': '테스트 시작',
+  'cr.progress': '{done} / {total} 리전',
+  'cr.best': '제공업체별 가장 빠른 리전',
+  'cr.col.provider': '제공업체',
+  'cr.col.location': '위치',
+  'cr.col.region': '리전',
+  'cr.col.latency': '지연 시간',
+  'cr.waiting': '대기 중…',
+  'cr.unreachable': '연결 불가',
+  'cr.note': '원리: 브라우저가 각 제공업체가 리전 안에서 운영하는 엔드포인트로 HTTPS 요청을 보냅니다. 첫 요청은 연결을 여는 데만 쓰이고 결과에 포함되지 않습니다. 표시되는 값은 이후 {n}번의 요청 중 가장 빠른 것으로, 네트워크 왕복 1회 시간에 가깝습니다. 결과는 지금 사용 중인 네트워크(프록시나 VPN 포함)를 반영하며 보통 ICMP ping보다 몇 밀리초 높습니다. 중국 본토 리전은 해외에서 연결되지 않을 수 있고, 그 반대도 마찬가지입니다.',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 }
 
 export default ko
