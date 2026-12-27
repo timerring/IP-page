@@ -10,6 +10,7 @@ type NavItem = { to: string; label: Key; title: Key }
 const NAV_ROWS: NavItem[][] = [
   [
     { to: '/', label: 'nav.home', title: 'nav.home.title' },
+    { to: '/leak-check', label: 'nav.leak', title: 'nav.leak.title' },
     { to: '/split-tunnel', label: 'nav.split', title: 'nav.split.title' },
     { to: '/multi', label: 'nav.multi', title: 'nav.multi.title' },
     { to: '/cdn-node-lookup', label: 'nav.cdn', title: 'nav.cdn.title' },
