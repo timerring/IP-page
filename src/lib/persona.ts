@@ -110,6 +110,8 @@ export interface Exit {
   ip: string
   cc?: string
   tz?: string
+  asn?: number
+  org?: string
 }
 
 export interface IpFlags {
@@ -125,6 +127,10 @@ export interface Resolver {
   cc?: string
   asn?: number
   org?: string
+  /** Seen by a detection service outside mainland China, so it is the resolver overseas sites are reached through */
+  intl: boolean
+  /** A global anycast resolver (Google, Cloudflare…): where its node sits says nothing about the user */
+  public: boolean
 }
 
 export interface BrowserObs {
@@ -159,7 +165,7 @@ const TRACE_HOSTS = ['www.cloudflare.com', 'chatgpt.com', 'x.com', 'gateway.disc
 async function collectExits(signal: AbortSignal): Promise<Exit[]> {
   const ipSb = (family: 4 | 6) => async (): Promise<Exit> => {
     const d = await fromIpSbFamily(family, signal)
-    return { source: `ip.sb IPv${family}`, ip: d.ip, cc: validCc(d.country_code), tz: d.timezone }
+    return { source: `ip.sb IPv${family}`, ip: d.ip, cc: validCc(d.country_code), tz: d.timezone, asn: d.asn, org: d.asn_organization || d.isp || d.organization }
   }
   const own = async (): Promise<Exit> => {
     const d = await fetchJson<{ ip?: string; country?: string; timezone?: string }>('/api/geo', { signal, timeout: 6000 })
@@ -204,19 +210,53 @@ const DNS_DEADLINE = 12000
 async function collectResolvers(signal: AbortSignal, locale: Locale): Promise<Resolver[]> {
   const ctrl = new AbortController()
   signal.addEventListener('abort', () => ctrl.abort(), { once: true })
-  const seen = new Map<string, string | undefined>()
-  const done = runDnsExit((ip, _provider, _domestic, extra) => {
-    if (isIP(ip) && !isPrivateIP(ip) && !seen.get(ip)) seen.set(ip, validCc(extra?.cc))
+  const seen = new Map<string, { cc?: string; name?: string }>()
+  const intl = new Set<string>()
+  const done = runDnsExit((ip, _provider, domestic, extra) => {
+    if (!isIP(ip) || isPrivateIP(ip)) return
+    if (!domestic) intl.add(ip)
+    const cur = seen.get(ip)
+    seen.set(ip, { cc: cur?.cc ?? validCc(extra?.cc), name: cur?.name ?? (extra?.geo || undefined) })
   }, ctrl.signal, locale)
   await Promise.race([done, sleep(DNS_DEADLINE)])
   ctrl.abort()
+
+  // A public resolver answers from dozens of addresses in a handful of networks, and the geolocation
+  // source refuses after a burst of lookups. So: one answer per network, taken from what the detection
+  // service already said about any address in it; only networks nobody described are looked up, a few at most.
+  const nets = new Map<string, { cc?: string; name?: string }>()
+  for (const [ip, v] of seen) {
+    const cur = nets.get(netOf(ip))
+    nets.set(netOf(ip), { cc: cur?.cc ?? v.cc, name: cur?.name ?? v.name })
+  }
+  let lookups = 0
+  const byNet = new Map<string, Promise<{ cc?: string; asn?: number; org?: string }>>()
+  const describe = (ip: string) => {
+    const net = netOf(ip)
+    let p = byNet.get(net)
+    if (!p) {
+      const told = nets.get(net)
+      p =
+        told?.name || lookups >= MAX_DNS_LOOKUPS
+          ? Promise.resolve({ cc: told?.cc, org: told?.name })
+          : (lookups++, lookupGeo(ip).then((g) => ({ cc: validCc(g.countryCode) ?? told?.cc, asn: g.asn, org: g.org }), () => ({ cc: told?.cc })))
+      byNet.set(net, p)
+    }
+    return p
+  }
   return Promise.all(
-    [...seen].map(async ([ip, cc]): Promise<Resolver> => {
-      const g = await lookupGeo(ip).catch(() => null)
-      return { ip, cc: validCc(g?.countryCode) ?? cc, asn: g?.asn, org: g?.org }
+    [...seen.keys()].map(async (ip): Promise<Resolver> => {
+      const d = await describe(ip)
+      return { ip, cc: d.cc, asn: d.asn, org: d.org, intl: intl.has(ip), public: (!!d.asn && PUBLIC_DNS_ASN.has(d.asn)) || (!!d.org && PUBLIC_DNS_NAME.test(d.org)) }
     }),
   )
 }
+
+/** How many resolver networks are geolocated when the detection services did not describe them */
+const MAX_DNS_LOOKUPS = 6
+
+/** The network an address is in, coarsely: its /24 for IPv4, its first three groups for IPv6 */
+export const netOf = (ip: string) => (isIPv4(ip) ? ip.split('.').slice(0, 3).join('.') : ip.toLowerCase().split(':').slice(0, 3).join(':'))
 
 export function observeBrowser(): BrowserObs {
   const timeZone = browserTimeZone()
@@ -307,7 +347,10 @@ const CHECKS: Array<{ id: CheckId; axis: Axis; vis: Visibility }> = [
 ]
 
 /** Anycast public resolvers: their exit address says nothing about where the user is */
-const PUBLIC_DNS_ASN = new Set([15169, 13335, 36692, 19281, 42, 34939, 212772])
+/** The same operators by name, for resolvers described only by the detection service's text */
+const PUBLIC_DNS_NAME = /cloudflare|google|opendns|cisco|quad9|nextdns|adguard|control ?d|cleanbrowsing/i
+
+export const PUBLIC_DNS_ASN = new Set([15169, 13335, 36692, 19281, 42, 34939, 212772])
 
 const uniq = <T,>(a: T[]) => [...new Set(a)]
 const text = (v: string): Val => ({ k: 'text', v })
@@ -441,7 +484,7 @@ export function evaluate(profile: Profile, o: Observation): CheckResult[] {
 
     dns: () => {
       if (!o.resolvers.length) return NA
-      const local = o.resolvers.filter((r) => !(r.asn && PUBLIC_DNS_ASN.has(r.asn)))
+      const local = o.resolvers.filter((r) => !r.public)
       const ccs = uniq(local.flatMap((r) => (r.cc ? [r.cc] : [])))
       const actual: Val[] = ccVals(ccs)
       if (local.length < o.resolvers.length) actual.push({ k: 'key', v: 'persona.publicDns' })

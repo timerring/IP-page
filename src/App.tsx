@@ -25,6 +25,7 @@ const CloudLatency = lazy(() => import('./pages/CloudLatency'))
 const SpeedTest = lazy(() => import('./pages/SpeedTest'))
 const Persona = lazy(() => import('./pages/Persona'))
 const ConnSecurity = lazy(() => import('./pages/ConnSecurity'))
+const LeakCheck = lazy(() => import('./pages/LeakCheck'))
 
 function NotFound() {
   const { t } = useI18n()
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="adblock-test" element={<AdBlock />} />
             <Route path="fingerprint" element={<Fingerprint />} />
             <Route path="persona" element={<Persona />} />
+            <Route path="leak-check" element={<LeakCheck />} />
             <Route path="connection-security" element={<ConnSecurity />} />
             <Route path="latency" element={<Latency />} />
             <Route path="cloud-latency" element={<CloudLatency />} />
