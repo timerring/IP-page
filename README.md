@@ -15,6 +15,7 @@
 | 云区域延迟 | `/cloud-latency` | 浏览器直接请求 AWS、Google Cloud、Azure、阿里云、腾讯云部署在各区域内的接口（DynamoDB、Cloud Storage 区域端点、认知服务、OSS、COS），首次请求建立连接后取随后 4 次中最快的一次；区域列表在 `src/lib/cloudLatency.ts` |
 | 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |
 | ASN 档案 | `/asn?asn=` | 自有 `/api/asn` 汇总 Cloudflare Radar（网络信息、流量构成、连接质量、全部前缀及 RPKI 状态）和 CAIDA AS Rank（全球排名、客户锥）；浏览器直接查询 RIPEstat（上下游邻居）和 PeeringDB（交换中心、数据中心） |
+| IP 段导出 | `/ip-ranges?q=` | 输入 AS 号或两位国家代码（可多个），由浏览器直连 RIPEstat 取该网络当前宣告的前缀，或注册在该国的地址空间；合并重叠和相邻网段后，输出为 CIDR、Clash、Surge / Loon、sing-box、ipset、nftables、nginx geo、MikroTik 格式，可复制或下载。按国家导出的是注册地，不是实际使用地 |
 | 全球断网事件 | `/outages` | 本站 `/api/outages` 合并 Cloudflare Radar 的「已核实中断」与「流量异常」两个接口（最近 30 天），按主体和开始时间去重，边缘缓存 15 分钟；需要配置 `CLOUDFLARE_RADAR_TOKEN`，数据按 CC BY-NC 4.0 授权 |
 | 网站封锁检测 | `/censorship?q=` | 本站 `/api/censorship` 代查 OONI 公开聚合接口（web_connectivity，按国家 × 封锁方式分组），前端依次查询 `www.` 与裸域名两个主机名后合并，按异常占比把各国分为「确认被封锁 / 很可能被封锁 / 部分干扰」；OONI 数据库约 10 秒超时，热门域名查不动 30 天时自动回退到 14 天、7 天；成功结果边缘缓存 12 小时，失败缓存 10 分钟 |
 

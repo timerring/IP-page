@@ -364,6 +364,9 @@ function Prefixes({ asn, radar }: { asn: string; radar: AsyncState<RadarProfile 
                   {f.label} <span className="font-mono opacity-70">{n(count(f.id))}</span>
                 </Chip>
               ))}
+            <Link to={`/ip-ranges?q=AS${asn}`} className="ml-auto text-blue-600 hover:underline">
+              {t('asnp.export')}
+            </Link>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
