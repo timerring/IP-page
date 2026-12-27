@@ -40,6 +40,8 @@ const en = {
   'nav.outages.title': 'Global Internet Outages',
   'nav.cen': 'Censorship',
   'nav.cen.title': 'Website Censorship Check',
+  'nav.cloudLat': 'Cloud Regions',
+  'nav.cloudLat.title': 'Cloud Region Latency Test',
   'nav.menu': 'Menu',
   'nav.language': 'Language',
   'pwa.install': 'Install app',
@@ -1152,6 +1154,24 @@ const en = {
   'out.level.REGIONAL': 'Regional',
   'out.level.NETWORK': 'Single network',
   'out.level.PLATFORM': 'Platform',
+
+  // cloud region latency
+  'cr.desc': 'Measure the latency from your browser to every region of AWS, Google Cloud, Azure, Alibaba Cloud and Tencent Cloud, to find the region closest to you before you rent a server. The test runs entirely in your browser.',
+  'cr.start': 'Start test',
+  'cr.progress': '{done} / {total} regions',
+  'cr.best': 'Closest region of each provider',
+  'cr.col.provider': 'Provider',
+  'cr.col.location': 'Location',
+  'cr.col.region': 'Region',
+  'cr.col.latency': 'Latency',
+  'cr.waiting': 'Waiting…',
+  'cr.unreachable': 'Unreachable',
+  'cr.note': 'How it works: your browser sends HTTPS requests to an endpoint that each provider runs inside the region. The first request opens the connection and is not counted; the value shown is the fastest of the next {n}, which is close to one network round trip. Results reflect the network you are on right now, including any proxy or VPN, and are usually a few milliseconds higher than an ICMP ping. Regions in mainland China may be unreachable from abroad, and the other way round.',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 } as const
 
 export default en

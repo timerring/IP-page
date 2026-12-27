@@ -37,6 +37,8 @@ const fr: Messages = {
   'nav.outages.title': 'Pannes d\'internet dans le monde',
   'nav.cen': 'Censure',
   'nav.cen.title': 'Vérification de la censure d\'un site web',
+  'nav.cloudLat': 'Régions cloud',
+  'nav.cloudLat.title': 'Test de latence des régions cloud',
   'nav.menu': 'Menu',
   'nav.language': 'Langue',
   'pwa.install': 'Installer l’app',
@@ -1138,6 +1140,24 @@ const fr: Messages = {
   'out.level.REGIONAL': 'Régional',
   'out.level.NETWORK': 'Un seul réseau',
   'out.level.PLATFORM': 'Plateforme',
+
+  // cloud region latency
+  'cr.desc': 'Mesurez la latence entre votre navigateur et chaque région d’AWS, Google Cloud, Azure, Alibaba Cloud et Tencent Cloud, pour trouver la région la plus proche avant de louer un serveur. Le test s’exécute entièrement dans votre navigateur.',
+  'cr.start': 'Lancer le test',
+  'cr.progress': '{done} / {total} régions',
+  'cr.best': 'Région la plus proche de chaque fournisseur',
+  'cr.col.provider': 'Fournisseur',
+  'cr.col.location': 'Emplacement',
+  'cr.col.region': 'Région',
+  'cr.col.latency': 'Latence',
+  'cr.waiting': 'En attente…',
+  'cr.unreachable': 'Injoignable',
+  'cr.note': 'Fonctionnement : votre navigateur envoie des requêtes HTTPS à un point d’accès que chaque fournisseur exploite dans la région. La première requête ouvre la connexion et n’est pas comptée ; la valeur affichée est la plus rapide des {n} suivantes, proche d’un aller-retour réseau. Les résultats reflètent le réseau que vous utilisez en ce moment, proxy ou VPN compris, et sont généralement supérieurs de quelques millisecondes à un ping ICMP. Les régions de Chine continentale peuvent être injoignables depuis l’étranger, et inversement.',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 }
 
 export default fr

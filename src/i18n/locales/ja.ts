@@ -37,6 +37,8 @@ const ja: Messages = {
   'nav.outages.title': '世界のインターネット障害',
   'nav.cen': '検閲チェック',
   'nav.cen.title': 'ウェブサイト検閲チェック',
+  'nav.cloudLat': 'クラウドリージョン',
+  'nav.cloudLat.title': 'クラウドリージョン遅延テスト',
   'nav.menu': 'メニュー',
   'nav.language': '言語',
   'pwa.install': 'アプリをインストール',
@@ -1138,6 +1140,24 @@ const ja: Messages = {
   'out.level.REGIONAL': '一部地域',
   'out.level.NETWORK': '単一ネットワーク',
   'out.level.PLATFORM': 'プラットフォーム',
+
+  // cloud region latency
+  'cr.desc': 'ブラウザーから AWS、Google Cloud、Azure、Alibaba Cloud、Tencent Cloud の各リージョンまでの遅延を測定し、サーバーを借りる前に最も近いリージョンを見つけます。テストはすべてブラウザー内で実行されます。',
+  'cr.start': 'テスト開始',
+  'cr.progress': '{done} / {total} リージョン',
+  'cr.best': '各プロバイダーの最速リージョン',
+  'cr.col.provider': 'プロバイダー',
+  'cr.col.location': '場所',
+  'cr.col.region': 'リージョン',
+  'cr.col.latency': '遅延',
+  'cr.waiting': '待機中…',
+  'cr.unreachable': '接続不可',
+  'cr.note': '仕組み：ブラウザーが、各プロバイダーがリージョン内で運用しているエンドポイントへ HTTPS リクエストを送ります。最初のリクエストは接続の確立だけに使い、結果には含めません。表示される値はその後の {n} 回のうち最速のもので、ネットワーク 1 往復の時間に近い値です。結果は現在利用中のネットワーク（プロキシや VPN を含む）を反映し、通常は ICMP ping より数ミリ秒大きくなります。中国本土のリージョンは国外から接続できない場合があり、その逆もあります。',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 }
 
 export default ja

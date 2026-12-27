@@ -37,6 +37,8 @@ const pt: Messages = {
   'nav.outages.title': 'Quedas de internet no mundo',
   'nav.cen': 'Censura',
   'nav.cen.title': 'Verificação de censura de sites',
+  'nav.cloudLat': 'Regiões de nuvem',
+  'nav.cloudLat.title': 'Teste de latência de regiões de nuvem',
   'nav.menu': 'Menu',
   'nav.language': 'Idioma',
   'pwa.install': 'Instalar app',
@@ -1138,6 +1140,24 @@ const pt: Messages = {
   'out.level.REGIONAL': 'Regional',
   'out.level.NETWORK': 'Uma única rede',
   'out.level.PLATFORM': 'Plataforma',
+
+  // cloud region latency
+  'cr.desc': 'Meça a latência do seu navegador até cada região da AWS, Google Cloud, Azure, Alibaba Cloud e Tencent Cloud, para encontrar a região mais próxima antes de alugar um servidor. O teste é executado inteiramente no seu navegador.',
+  'cr.start': 'Iniciar teste',
+  'cr.progress': '{done} / {total} regiões',
+  'cr.best': 'Região mais próxima de cada provedor',
+  'cr.col.provider': 'Provedor',
+  'cr.col.location': 'Localização',
+  'cr.col.region': 'Região',
+  'cr.col.latency': 'Latência',
+  'cr.waiting': 'Aguardando…',
+  'cr.unreachable': 'Inacessível',
+  'cr.note': 'Como funciona: seu navegador envia requisições HTTPS a um endpoint que cada provedor opera dentro da região. A primeira requisição abre a conexão e não é contada; o valor exibido é a mais rápida das {n} seguintes, próximo de uma ida e volta pela rede. Os resultados refletem a rede em que você está agora, incluindo qualquer proxy ou VPN, e costumam ficar alguns milissegundos acima de um ping ICMP. As regiões da China continental podem ser inacessíveis do exterior, e vice-versa.',
+  'cr.p.aws': 'AWS',
+  'cr.p.gcp': 'Google Cloud',
+  'cr.p.azure': 'Azure',
+  'cr.p.alibaba': 'Alibaba Cloud',
+  'cr.p.tencent': 'Tencent Cloud',
 }
 
 export default pt
