@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Card, CopyButton, PageHeader, Skeleton, cx } from '../components/ui'
+import { Card, CopyButton, ErrorText, PageHeader, Skeleton, cx } from '../components/ui'
 import { useI18n } from '../i18n'
 import { FONT_CANDIDATES, collect, type FieldValue, type Fingerprint, type FpItem, type Power } from '../lib/fingerprint'
+import { useAsync } from '../lib/hooks'
+import { compare, fetchServerView, readBrowserView, type CompareRow } from '../lib/serverView'
 
 const POWERS: Power[] = ['high', 'medium', 'low']
 
@@ -66,6 +68,130 @@ function ItemCard({ it }: { it: FpItem }) {
         </div>
       )}
     </Card>
+  )
+}
+
+const CMP_LABEL = {
+  userAgent: 'fp.f.userAgent',
+  languages: 'fp.f.languages',
+  platform: 'fp.f.platform',
+  brands: 'fp.f.brands',
+  mobile: 'fp.srv.mobile',
+  dnt: 'fp.f.dnt',
+  gpc: 'fp.f.gpc',
+} as const
+
+function CmpValue({ v, missing }: { v: CompareRow['browser']; missing: string }) {
+  const { t } = useI18n()
+  if (v === null) return <span className="text-gray-400">{missing}</span>
+  if (typeof v === 'boolean') return <>{t(v ? 'fp.yes' : 'fp.no')}</>
+  return <>{v}</>
+}
+
+/** The request as this site's server received it, next to what the page script reads for the same traits */
+function ServerSection({ round }: { round: number }) {
+  const { t } = useI18n()
+  const { data, error, loading } = useAsync((s) => fetchServerView(s), [round])
+  const rows = data ? compare(readBrowserView(), data) : []
+  const mismatches = rows.filter((r) => r.match === false).length
+  const conn = data?.connection
+  const connRows: Array<[string, string | undefined]> = [
+    [t('fp.srv.http'), conn?.httpProtocol],
+    [t('fp.srv.tls'), conn?.tlsVersion],
+    [t('fp.srv.cipher'), conn?.tlsCipher],
+  ]
+
+  return (
+    <section className="mt-8">
+      <h2 className="text-base font-semibold">{t('fp.srv.title')}</h2>
+      <p className="mt-1 mb-3 text-xs leading-relaxed text-gray-500">{t('fp.srv.desc')}</p>
+
+      {error ? (
+        <Card className="p-4 text-sm">
+          <ErrorText>{t('fp.srv.error', { err: error.message })}</ErrorText>
+        </Card>
+      ) : (
+        <>
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+              <h3 className="text-sm font-semibold">{t('fp.srv.cmp')}</h3>
+              {data &&
+                (mismatches ? (
+                  <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{t('fp.srv.mismatchN', { n: mismatches })}</Pill>
+                ) : (
+                  <Pill cls="bg-emerald-50 text-emerald-700 ring-emerald-200">{t('fp.srv.allMatch')}</Pill>
+                ))}
+            </div>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-y border-gray-200 bg-gray-50 text-left">
+                    <th className="px-4 py-2 font-semibold whitespace-nowrap">{t('fp.srv.col.item')}</th>
+                    <th className="px-4 py-2 font-semibold whitespace-nowrap">{t('fp.srv.col.browser')}</th>
+                    <th className="px-4 py-2 font-semibold whitespace-nowrap">{t('fp.srv.col.server')}</th>
+                    <th className="px-4 py-2 font-semibold whitespace-nowrap">{t('fp.srv.col.result')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {loading || !data
+                    ? Array.from({ length: 4 }, (_, i) => (
+                        <tr key={i}>
+                          <td className="px-4 py-2.5" colSpan={4}><Skeleton w="60%" /></td>
+                        </tr>
+                      ))
+                    : rows.map((r) => (
+                        <tr key={r.id} className={cx(r.match === false && 'bg-rose-50/60')}>
+                          <td className="px-4 py-2.5 align-top whitespace-nowrap text-gray-500">{t(CMP_LABEL[r.id])}</td>
+                          <td className="min-w-[12rem] px-4 py-2.5 align-top font-mono text-xs leading-5 break-all"><CmpValue v={r.browser} missing={t('fp.na')} /></td>
+                          <td className="min-w-[12rem] px-4 py-2.5 align-top font-mono text-xs leading-5 break-all"><CmpValue v={r.server} missing={t('fp.srv.notSent')} /></td>
+                          <td className="px-4 py-2.5 align-top whitespace-nowrap">
+                            {r.match === undefined ? (
+                              <span className="text-gray-400">{t('fp.srv.r.na')}</span>
+                            ) : r.match ? (
+                              <span className="text-emerald-700">{t('fp.srv.r.match')}</span>
+                            ) : (
+                              <span className="font-medium text-rose-700">{t('fp.srv.r.mismatch')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold">{t('fp.srv.conn')}</h3>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                {connRows.map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[minmax(0,7rem)_1fr] gap-3">
+                    <dt className="text-gray-500">{k}</dt>
+                    <dd className="min-w-0 font-mono text-xs leading-5 break-all">
+                      {loading || !data ? <Skeleton w="6rem" /> : v ?? <span className="text-gray-400">{t('fp.na')}</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold">{t('fp.srv.headers')}</h3>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                {loading || !data
+                  ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} w="80%" className="block" />)
+                  : data.headers.map(([k, v]) => (
+                      <div key={k} className="grid grid-cols-[minmax(0,11rem)_1fr] gap-3">
+                        <dt className="font-mono text-xs leading-5 break-all text-gray-500">{k}</dt>
+                        <dd className="min-w-0 font-mono text-xs leading-5 break-all">{v}</dd>
+                      </div>
+                    ))}
+              </dl>
+            </Card>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-gray-500">{t('fp.srv.note')}</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -148,6 +274,8 @@ export default function FingerprintPage() {
           </div>
         </section>
       ))}
+
+      <ServerSection round={round} />
 
       <p className="mt-6 text-xs leading-relaxed text-gray-500">{t('fp.note')}</p>
     </>
