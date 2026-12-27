@@ -21,6 +21,7 @@ const Latency = lazy(() => import('./pages/Latency'))
 const MacLookup = lazy(() => import('./pages/MacLookup'))
 const Outages = lazy(() => import('./pages/Outages'))
 const Censorship = lazy(() => import('./pages/Censorship'))
+const Headers = lazy(() => import('./pages/Headers'))
 const CloudLatency = lazy(() => import('./pages/CloudLatency'))
 const SpeedTest = lazy(() => import('./pages/SpeedTest'))
 const Persona = lazy(() => import('./pages/Persona'))
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="speed-test" element={<SpeedTest />} />
             <Route path="outages" element={<Outages />} />
             <Route path="censorship" element={<Censorship />} />
+            <Route path="headers" element={<Headers />} />
             <Route path="*" element={<NotFound />} />
           </Route>
       </Routes>
