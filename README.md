@@ -5,7 +5,7 @@
 | 页面 | 路径 | 原理 |
 | --- | --- | --- |
 | 本机 IP 查询 | `/` | ip.sb 单协议接口分别测 IPv4/IPv6；国内视角 ip138、ip.cn、IPIP.net；国际视角 Cloudflare（自有 `/api/geo`）、IPinfo、ipwho.is；8 个站点 HTTPS 连通性计时 |
-| 网站分流测试 | `/split-tunnel` | 访问各网站的 `/cdn-cgi/trace` 拿到"访问该站时的出口 IP"；国内用阿里/腾讯 JSONP、网易/字节响应头 |
+| 网站分流测试 | `/split-tunnel` | 访问各网站的 `/cdn-cgi/trace` 拿到"访问该站时的出口 IP"；国内用阿里/腾讯 JSONP、网易/字节响应头；页面底部列出两个在终端里检测流媒体解锁的开源脚本（网页自身读不到 Netflix 等站点的响应） |
 | 多出口 IP 查询 | `/multi` | 通过 WebSocket 向全球 Ookla Speedtest 服务器发送 `GETIP`，汇总各地看到的出口 IP |
 | CDN 命中节点 | `/cdn-node-lookup` | 请求各 CDN 的测试资源，从响应头解析边缘节点 |
 | DNS 出口查询 | `/dns-exit-lookup` | 网易 nstool、阿里、ip-api EDNS、Fastly、Surfshark、BrowserLeaks、ipleak.net 的 DNS 泄漏检测 |

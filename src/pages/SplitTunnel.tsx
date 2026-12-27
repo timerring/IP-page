@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { BlockedHint, ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
-import { useI18n, type Label } from '../i18n'
+import { BlockedHint, Card, CopyButton, ErrorText, Flag, PageHeader, Skeleton, Table, Tag, td, type TagKind } from '../components/ui'
+import { useI18n, type Key, type Label } from '../i18n'
 import { useGeo } from '../lib/hooks'
 import { joinGeo } from '../lib/ip'
 import { BlockedError, cfTrace, fetchDetectBlocked, jsonp, pool, randomString } from '../lib/net'
@@ -119,6 +119,72 @@ function GeoCell({ ip, given }: { ip: string; given?: string }) {
   )
 }
 
+/**
+ * Open-source scripts that test streaming unlock from a terminal. A web page cannot do this itself:
+ * the browser does not let it read the responses of Netflix, Disney+ and the like.
+ * `proxyFlag` is the option each script takes to send its requests through a local proxy port.
+ */
+const UNLOCK_SCRIPTS: Array<{ name: string; desc: Key; repo: string; cmd: string; proxyFlag: string }> = [
+  {
+    name: 'IPQuality',
+    desc: 'split.unlock.ipq',
+    repo: 'https://github.com/xykt/IPQuality',
+    cmd: 'bash <(curl -Ls https://IP.Check.Place)',
+    proxyFlag: '-x',
+  },
+  {
+    name: 'RegionRestrictionCheck',
+    desc: 'split.unlock.rrc',
+    repo: 'https://github.com/1-stream/RegionRestrictionCheck',
+    cmd: 'bash <(curl -L -s https://github.com/1-stream/RegionRestrictionCheck/raw/main/check.sh)',
+    proxyFlag: '-P',
+  },
+]
+
+function CommandLine({ label, cmd }: { label: string; cmd: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className="mt-1 flex items-center gap-1 rounded-lg bg-gray-50 py-1 pr-1 pl-3">
+        <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">{cmd}</code>
+        <CopyButton text={cmd} className="shrink-0" />
+      </div>
+    </div>
+  )
+}
+
+function UnlockScriptsCard() {
+  const { t } = useI18n()
+  return (
+    <Card className="mt-4 p-5">
+      <h2 className="text-base font-semibold">{t('split.unlock.title')}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-gray-600">{t('split.unlock.desc')}</p>
+      <div className="mt-4 divide-y divide-gray-100">
+        {UNLOCK_SCRIPTS.map((s) => (
+          <div key={s.name} className="py-4 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="text-sm font-semibold">{s.name}</span>
+              <a href={s.repo} target="_blank" rel="noreferrer noopener" className="text-xs text-gray-500 underline decoration-gray-300 underline-offset-2 hover:text-gray-900">
+                {t('split.unlock.source')}
+              </a>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-gray-500">{t(s.desc)}</p>
+            <div className="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
+              <CommandLine label={t('split.unlock.run')} cmd={s.cmd} />
+              <CommandLine label={t('split.unlock.viaProxy')} cmd={`${s.cmd} ${s.proxyFlag} socks5://127.0.0.1:7890`} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <ul className="mt-4 list-disc space-y-1 border-t border-gray-100 pt-3 pl-4 text-xs leading-relaxed text-gray-500">
+        <li>{t('split.unlock.noteExit')}</li>
+        <li>{t('split.unlock.notePort')}</li>
+        <li>{t('split.unlock.noteTrust')}</li>
+      </ul>
+    </Card>
+  )
+}
+
 export default function SplitTunnel() {
   const { t, label } = useI18n()
   const [rows, setRows] = useState<RowState[]>(() => PROBES.map(() => ({ status: 'pending' })))
@@ -188,6 +254,7 @@ export default function SplitTunnel() {
           )
         })}
       </Table>
+      <UnlockScriptsCard />
     </>
   )
 }

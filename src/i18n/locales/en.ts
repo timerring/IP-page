@@ -158,6 +158,16 @@ const en = {
   'split.showAll': 'Show all',
   'split.showOk': 'Successful only',
   'split.noIp': 'No IP address obtained',
+  'split.unlock.title': 'Streaming unlock test',
+  'split.unlock.desc': 'This page cannot tell you whether Netflix, Disney+ or YouTube Premium are unlocked: a browser does not let a web page read the responses of those sites. To get a real answer, run a test script in a terminal on the machine that uses the exit you want to check. Two open-source scripts that are still maintained:',
+  'split.unlock.ipq': 'IP quality report with a streaming section: Netflix, Disney+, YouTube, Amazon Prime Video and TikTok, including the unlock type. Runs on most Linux distributions and macOS.',
+  'split.unlock.rrc': 'Tests a long list of streaming services region by region. A rewrite of the widely used lmc999 script; its authors test it on Debian only.',
+  'split.unlock.source': 'Source on GitHub',
+  'split.unlock.run': 'Run',
+  'split.unlock.viaProxy': 'Run through a local proxy port',
+  'split.unlock.noteExit': 'A script tests the exit your terminal uses. Unless your proxy runs in TUN or global mode, terminal traffic does not go through it, so use the second command.',
+  'split.unlock.notePort': '7890 is only an example: replace it with the SOCKS5 port of your own proxy client.',
+  'split.unlock.noteTrust': 'These scripts are maintained by third parties. The command downloads the script from GitHub and runs it on your machine; open the source first if you want to check what it does.',
 
   // multi-exit
   'multi.desc': 'Get your exit IP addresses through {count} speed-test server probes located in countries and regions around the world, to test and verify your policy-based routing and split tunnel VPN setup',
