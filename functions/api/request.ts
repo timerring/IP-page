@@ -12,12 +12,14 @@ const OMITTED = new Set(['cookie'])
 
 export const onRequestGet: PagesFunction = ({ request }) => {
   const cf = (request.cf ?? {}) as IncomingRequestCfProperties & { clientAcceptEncoding?: string }
+  // 本地开发（wrangler pages dev）不经过 Cloudflare 边缘，请求头没有被改写过
+  const onEdge = request.headers.has('cf-ray')
   const headers: Array<[string, string]> = []
   for (const [name, value] of request.headers) {
     if (ADDED_BY_EDGE.test(name) || OMITTED.has(name)) continue
-    if (name === 'accept-encoding' && typeof cf.clientAcceptEncoding === 'string') {
+    if (name === 'accept-encoding' && onEdge) {
       // Cloudflare 会把 Accept-Encoding 改写成自己支持的编码，浏览器发的原值在 cf.clientAcceptEncoding 里；
-      // 原值为空说明客户端根本没发这个头
+      // 那里没有值说明客户端根本没发这个头
       if (cf.clientAcceptEncoding) headers.push([name, cf.clientAcceptEncoding])
       continue
     }
