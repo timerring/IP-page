@@ -17,7 +17,7 @@
 | 云区域延迟 | `/cloud-latency` | 浏览器直接请求 AWS、Google Cloud、Azure、阿里云、腾讯云部署在各区域内的接口（DynamoDB、Cloud Storage 区域端点、认知服务、OSS、COS），首次请求建立连接后取随后 4 次中最快的一次；区域列表在 `src/lib/cloudLatency.ts` |
 | 连接安全 | `/connection-security` | 6 项检查，全部是浏览器实际发出的请求：TLS 1.3、ECH、抗量子密钥交换（读 `crypto.cloudflare.com` 的 trace）；HTTP/3（请求几个支持 HTTP/3 的站点）；DNSSEC 校验（成对加载签名正确与故意签错的域名）；RPKI 路由过滤（`valid` / `invalid.rpki.isbgpsafeyet.com`） |
 | 广告拦截测试 | `/adblock-test` | 逐个请求 59 个常见的广告、统计分析、社交追踪、错误监控、设备厂商遥测地址（`src/lib/adblock.ts`），统计被拦下的比例；请求不带 Cookie，另请求两个正常站点作对照，避免把断网误判成拦截 |
-| 浏览器指纹 | `/fingerprint` | 在浏览器内采集绘图、音频、字体、屏幕、语言、时区等特征并计算指纹 ID（`src/lib/fingerprint.ts`），每项采集两次以标出浏览器加了随机噪声的特征；另显示服务器收到的请求头（本站 `/api/request` 回显，去掉了边缘节点添加的头） |
+| 浏览器指纹 | `/fingerprint` | 在浏览器内采集绘图、音频、字体、屏幕、语言、时区等特征并计算指纹 ID（`src/lib/fingerprint.ts`），每项采集两次以标出浏览器加了随机噪声的特征；另显示服务器收到的请求头（本站 `/api/request` 回显，去掉了边缘节点添加的头）；可把当前结果存为基准（仅存浏览器 `localStorage`，`src/lib/fpBaseline.ts`），之后逐项标出与基准的差异 |
 | 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |
 | 泄漏体检 | `/leak-check` | 复用身份画像检测的采集结果，不需要选目标国家：比对网页出口、IPv4 / IPv6 出口、WebRTC 公网与内网地址、海外站点看到的 DNS 解析器、设备时区，给出「泄漏 / 注意 / 正常」。解析器归属优先用检测服务自带的描述，同网段只查一次 |
 | DNS 解析对比 | `/dns-compare` | 用 13 个国内外公共 DNS（阿里、DNSPod、360、Cloudflare、Google、Quad9 等）经 DoH 解析同一域名，对比结果、耗时和 DNSSEC 校验；支持 A、AAAA、CNAME、MX、NS、TXT、HTTPS、CAA、SOA。其中 8 个由浏览器直连，不发 CORS 头的 5 个（360、OpenDNS、AdGuard、NextDNS、TWNIC）经本站 `/api/doh` 转发，并带上访问者的 /24（或 /56）网段作为 EDNS Client Subnet |

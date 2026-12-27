@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Card, CopyButton, ErrorText, PageHeader, Skeleton, cx } from '../components/ui'
 import { useI18n } from '../i18n'
 import { FONT_CANDIDATES, collect, type FieldValue, type Fingerprint, type FpItem, type Power } from '../lib/fingerprint'
+import { diffBaseline, loadBaseline, saveBaseline, toBaseline, type Baseline, type ItemDiff } from '../lib/fpBaseline'
 import { useAsync } from '../lib/hooks'
 import { compare, fetchServerView, readBrowserView, type CompareRow } from '../lib/serverView'
 
@@ -28,13 +29,18 @@ function Value({ v }: { v: FieldValue }) {
   return <>{v}</>
 }
 
-function ItemCard({ it }: { it: FpItem }) {
+function ItemCard({ it, diff }: { it: FpItem; diff?: ItemDiff }) {
   const { t } = useI18n()
   return (
-    <Card className="flex flex-col p-4">
+    <Card className={cx('flex flex-col p-4', diff && !diff.noise && 'ring-1 ring-amber-300')}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{t(`fp.item.${it.id}`)}</h3>
         <div className="flex items-center gap-1.5">
+          {diff && (
+            <Pill cls={diff.noise ? 'bg-gray-50 text-gray-600 ring-gray-200' : 'bg-amber-50 text-amber-700 ring-amber-200'} title={t(diff.noise ? 'fp.base.noise.hint' : 'fp.base.changed.hint')}>
+              {t('fp.base.changed')}
+            </Pill>
+          )}
           {it.stable !== undefined &&
             (it.stable ? (
               <Pill cls="bg-gray-50 text-gray-600 ring-gray-200" title={t('fp.stable.hint')}>{t('fp.stable')}</Pill>
@@ -53,6 +59,12 @@ function ItemCard({ it }: { it: FpItem }) {
               <dt className="text-gray-500">{t(`fp.f.${f}`)}</dt>
               <dd className="min-w-0 font-mono text-xs leading-5 break-all">
                 <Value v={v} />
+                {diff?.fields.has(f) && (
+                  <span className="mt-0.5 block text-gray-400">
+                    <span className="font-sans">{t('fp.base.was')} </span>
+                    <span className="line-through"><Value v={diff.fields.get(f) ?? null} /></span>
+                  </span>
+                )}
               </dd>
             </div>
           ))}
@@ -65,6 +77,12 @@ function ItemCard({ it }: { it: FpItem }) {
               {f}
             </span>
           ))}
+        </div>
+      )}
+      {diff && (diff.fontsAdded.length > 0 || diff.fontsRemoved.length > 0) && (
+        <div className="mt-2 space-y-0.5 text-xs text-gray-500">
+          {diff.fontsAdded.length > 0 && <p>{t('fp.base.fontsAdded', { list: diff.fontsAdded.join(t('common.listSep')) })}</p>}
+          {diff.fontsRemoved.length > 0 && <p>{t('fp.base.fontsRemoved', { list: diff.fontsRemoved.join(t('common.listSep')) })}</p>}
         </div>
       )}
     </Card>
@@ -196,8 +214,10 @@ function ServerSection({ round }: { round: number }) {
 }
 
 export default function FingerprintPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [fp, setFp] = useState<Fingerprint | null>(null)
+  const [baseline, setBaseline] = useState<Baseline | null>(loadBaseline)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [round, setRound] = useState(0)
   const [prevId, setPrevId] = useState<string | null>(null)
   const last = useRef<string | null>(null)
@@ -215,6 +235,18 @@ export default function FingerprintPage() {
       alive = false
     }
   }, [round])
+
+  const store = (b: Baseline | null) => {
+    const ok = saveBaseline(b)
+    setSaveFailed(!ok)
+    if (ok) setBaseline(b)
+  }
+
+  const diffs = useMemo(() => (fp && baseline ? diffBaseline(fp, baseline) : []), [fp, baseline])
+  const diffById = new Map(diffs.map((d) => [d.id, d]))
+  const real = diffs.filter((d) => !d.noise)
+  const names = (l: ItemDiff[]) => l.map((d) => t(`fp.item.${d.id}`)).join(t('common.listSep'))
+  const savedAt = baseline && new Date(baseline.savedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
   const shortId = fp?.id.slice(0, 32).match(/.{4}/g)?.join(' ')
   const protList = fp?.protections.map((p) => t(`fp.prot.${p}`)).join(t('common.listSep'))
@@ -253,6 +285,40 @@ export default function FingerprintPage() {
             {t('fp.recompute')}
           </button>
         </div>
+
+        <div className="mt-4 border-t border-gray-100 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 className="text-sm font-semibold">{t('fp.base.title')}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={!fp} onClick={() => fp && store(toBaseline(fp))} className="rounded-lg border border-gray-200 px-3 py-1 text-xs font-medium hover:bg-gray-50 disabled:opacity-50">
+                {t(baseline ? 'fp.base.update' : 'fp.base.set')}
+              </button>
+              {baseline && (
+                <button type="button" onClick={() => store(null)} className="rounded-lg border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50">
+                  {t('fp.base.clear')}
+                </button>
+              )}
+            </div>
+          </div>
+          {saveFailed && <p className="mt-2 text-xs text-rose-700">{t('fp.base.saveFailed')}</p>}
+          {baseline ? (
+            <>
+              <p className="mt-2 text-xs text-gray-500">
+                {t('fp.base.saved', { time: savedAt ?? '' })} · <span className="font-mono" title={baseline.id}>{baseline.id.slice(0, 16).match(/.{4}/g)?.join(' ')}</span>
+              </p>
+              {fp &&
+                (real.length ? (
+                  <p className="mt-1 text-sm font-medium text-amber-700">{t('fp.base.diffN', { n: real.length, list: names(real) })}</p>
+                ) : diffs.length ? (
+                  <p className="mt-1 text-sm font-medium text-emerald-700">{t('fp.base.noiseOnly', { list: names(diffs) })}</p>
+                ) : (
+                  <p className="mt-1 text-sm font-medium text-emerald-700">{t('fp.base.same')}</p>
+                ))}
+            </>
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-gray-500">{t('fp.base.hint')}</p>
+          )}
+        </div>
       </Card>
 
       {POWERS.map((power) => (
@@ -263,7 +329,7 @@ export default function FingerprintPage() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {fp
-              ? fp.items.filter((it) => it.power === power).map((it) => <ItemCard key={it.id} it={it} />)
+              ? fp.items.filter((it) => it.power === power).map((it) => <ItemCard key={it.id} it={it} diff={diffById.get(it.id)} />)
               : Array.from({ length: power === 'low' ? 3 : 4 }, (_, i) => (
                   <Card key={i} className="p-4">
                     <Skeleton w="6rem" />
