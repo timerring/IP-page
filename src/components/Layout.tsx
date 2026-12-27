@@ -30,6 +30,7 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
     { to: '/mac-lookup', label: 'nav.mac', title: 'nav.mac.title' },
     { to: '/outages', label: 'nav.outages', title: 'nav.outages.title' },
+    { to: '/censorship', label: 'nav.cen', title: 'nav.cen.title' },
   ],
 ]
 const NAV = NAV_ROWS.flat()
