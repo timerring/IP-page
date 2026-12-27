@@ -10,7 +10,7 @@
 | CDN 命中节点 | `/cdn-node-lookup` | 请求各 CDN 的测试资源，从响应头解析边缘节点 |
 | DNS 出口查询 | `/dns-exit-lookup` | 网易 nstool、阿里、ip-api EDNS、Fastly、Surfshark、BrowserLeaks、ipleak.net 的 DNS 泄漏检测 |
 | WebRTC UDP | `/stun` | RTCPeerConnection + 22 个 STUN 服务器，取 srflx 候选地址 |
-| IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API 外都由访问者浏览器直连；对照 9 家云厂商自己公布的 IP 段（`public/cloud/`），标出地址属于哪家云、哪个区域和服务；对比地址的注册国（RIPEstat 的 RIR 分配记录，浏览器直连）与各数据源的定位国，标出一致 / 不一致 |
+| IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API 外都由访问者浏览器直连；对照 9 家云厂商自己公布的 IP 段（`public/cloud/`），标出地址属于哪家云、哪个区域和服务；对比地址的注册国（RIPEstat 的 RIR 分配记录，浏览器直连）与各数据源的定位国，标出一致 / 不一致；也可以输入域名，由浏览器经 DoH 解析后选择地址查询 |
 | 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
 | 云区域延迟 | `/cloud-latency` | 浏览器直接请求 AWS、Google Cloud、Azure、阿里云、腾讯云部署在各区域内的接口（DynamoDB、Cloud Storage 区域端点、认知服务、OSS、COS），首次请求建立连接后取随后 4 次中最快的一次；区域列表在 `src/lib/cloudLatency.ts` |
 | 身份画像检测 | `/persona` | 选一个目标国家，把出口 IP、IP 类型、WebRTC、DNS 出口、时区、语言、字体、区域格式与该国典型本地用户对照，按「泄露 / 自洽 / 匹配」三个维度给出 A–D 评级；规则全部在浏览器内执行（`src/lib/persona.ts`） |

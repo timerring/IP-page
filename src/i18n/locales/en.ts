@@ -321,10 +321,16 @@ const en = {
 
   // IP insight
   'query.desc': 'Look up the geolocation and other information of an IP address across multiple IP data providers. Some providers may have rate limits',
-  'query.placeholder': 'Enter an IP address (e.g. 8.8.8.8)',
+  'query.placeholder': 'Enter an IP address or a domain (e.g. 8.8.8.8, example.com)',
   'query.submit': 'Query',
   'query.loadOffline': 'Load offline databases',
-  'query.invalid': '"{ip}" is not a valid IPv4 / IPv6 address',
+  'query.invalid': '"{ip}" is not a valid IP address or domain name',
+  'query.resolving': 'Resolving {host}…',
+  'query.resolved': '{host} resolves to:',
+  'query.resolvedNote': 'Resolved from your browser through {resolver}. Pick an address to look it up. A domain behind a CDN resolves to different addresses on different networks, so these may not be the ones your own DNS returns.',
+  'query.noRecords': '{host} has no A or AAAA record.',
+  'query.nxdomain': '{host} does not exist.',
+  'query.resolveFailed': 'Could not resolve {host}: {msg}',
   'query.proxied': 'Proxied through this site\'s /api/lookup',
   'query.size': 'about {n} MB',
   'query.offlineHint': 'The offline database requires a {size} download. Click "Load offline databases" above to query it locally in your browser',

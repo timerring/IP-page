@@ -6,10 +6,10 @@ import { useI18n, type Key, type Label } from '../i18n'
 import { useAsync } from '../lib/hooks'
 import { cloudMeta, lookupCloud } from '../lib/cloud'
 import { coords } from '../lib/geo'
-import { isIP, isIPv6 } from '../lib/ip'
+import { isIPv6, parseTarget } from '../lib/ip'
 import { fetchJson, fetchWithTimeout } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
-import { reverseLookup, type ForwardStatus } from '../lib/rdns'
+import { resolveHost, reverseLookup, type ForwardStatus } from '../lib/rdns'
 import { registration } from '../lib/ripe'
 
 const AsnInfo = lazy(() => import('../components/AsnInfo'))
@@ -837,20 +837,36 @@ function RegCard({ ip }: { ip: string }) {
   )
 }
 
+/** A hostname can carry dozens of addresses; more than this are not offered */
+const MAX_ADDRESSES = 12
+
 export default function Query() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
-  const ip = (params.get('ip') ?? '').trim()
-  const [input, setInput] = useState(ip)
+  // ip 参数里是用户输入的目标：IP 地址，或者要先解析的域名
+  const raw = (params.get('ip') ?? '').trim()
+  const target = useMemo(() => parseTarget(raw), [raw])
+  const host = target?.kind === 'host' ? target.host : null
+  const dns = useAsync(host ? (s) => resolveHost(host, s).then((r) => ({ ...r, host })) : null, [host])
+  // 刚换域名的那一次渲染里 dns 还是上一个域名的结果，不能拿来用
+  const resolved = dns.data?.host === host ? dns.data : undefined
+  const addresses = useMemo(() => (resolved ? [...resolved.v4, ...resolved.v6].slice(0, MAX_ADDRESSES) : []), [resolved])
+  const picked = params.get('addr') ?? ''
+  // 域名解析出多个地址时默认查第一个（IPv4 在前），addr 参数记住用户点选的那个
+  const ip = target?.kind === 'ip' ? target.ip : addresses.includes(picked) ? picked : (addresses[0] ?? '')
+  const [input, setInput] = useState(raw)
   const [offline, setOffline] = useState(false)
-  const valid = isIP(ip)
+  const valid = !!ip
 
-  useEffect(() => setInput(ip), [ip])
+  useEffect(() => setInput(raw), [raw])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const v = input.trim()
-    if (v) setParams({ ip: v })
+    if (!v) return
+    const parsed = parseTarget(v)
+    // 粘贴的网址、带端口的主机名在这里规整成纯域名或纯地址
+    setParams({ ip: parsed ? (parsed.kind === 'ip' ? parsed.ip : parsed.host) : v })
   }
 
   return (
@@ -869,7 +885,39 @@ export default function Query() {
             {t('query.loadOffline')}
           </button>
         </form>
-        {ip && !valid && <p className="mt-2 text-xs text-red-500">{t('query.invalid', { ip })}</p>}
+        {raw && !target && <p className="mt-2 text-xs text-red-500">{t('query.invalid', { ip: raw })}</p>}
+        {host && (
+          <div className="mt-3 text-sm">
+            {dns.error ? (
+              <ErrorText>{t('query.resolveFailed', { host, msg: dns.error.message })}</ErrorText>
+            ) : !resolved ? (
+              <p className="text-gray-500">{t('query.resolving', { host })}</p>
+            ) : !addresses.length ? (
+              <p className="text-gray-500">{t(resolved.exists ? 'query.noRecords' : 'query.nxdomain', { host })}</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-gray-500">{t('query.resolved', { host })}</span>
+                  {addresses.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      aria-pressed={a === ip}
+                      onClick={() => setParams({ ip: host, addr: a })}
+                      className={cx(
+                        'rounded-full px-2.5 py-0.5 font-mono text-xs leading-5 ring-1 ring-inset',
+                        a === ip ? 'bg-blue-600 text-white ring-blue-600' : 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50',
+                      )}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-gray-500">{t('query.resolvedNote', { resolver: resolved.resolver })}</p>
+              </>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card className="overflow-hidden">
