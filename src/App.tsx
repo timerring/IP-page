@@ -12,6 +12,7 @@ const DnsCompare = lazy(() => import('./pages/DnsCompare'))
 const Stun = lazy(() => import('./pages/Stun'))
 const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
+const IpRanges = lazy(() => import('./pages/IpRanges'))
 const Whois = lazy(() => import('./pages/Whois'))
 const AsnProfile = lazy(() => import('./pages/AsnProfile'))
 const AdBlock = lazy(() => import('./pages/AdBlock'))
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="stun" element={<Stun />} />
             <Route path="query" element={<Query />} />
             <Route path="ip-calc" element={<IpCalc />} />
+            <Route path="ip-ranges" element={<IpRanges />} />
             <Route path="mac-lookup" element={<MacLookup />} />
             <Route path="whois" element={<Whois />} />
             <Route path="asn" element={<AsnProfile />} />

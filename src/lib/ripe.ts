@@ -2,8 +2,8 @@ import { parseV4Strict, parseV6 } from './ipcalc'
 import { fetchJson } from './net'
 
 /** RIPEstat Data API — public, CORS-enabled, no key. `sourceapp` identifies us politely. */
-async function ripe<T>(endpoint: string, resource: string, signal?: AbortSignal, timeout = 20000): Promise<T> {
-  const url = `https://stat.ripe.net/data/${endpoint}/data.json?resource=${encodeURIComponent(resource)}&sourceapp=ip-page`
+async function ripe<T>(endpoint: string, resource: string, signal?: AbortSignal, timeout = 20000, extra = ''): Promise<T> {
+  const url = `https://stat.ripe.net/data/${endpoint}/data.json?resource=${encodeURIComponent(resource)}${extra}&sourceapp=ip-page`
   type Res = { data: T; status?: string; messages?: Array<[string, string]> }
   // RIPEstat occasionally answers 5xx under load or 429 to bursts; one delayed retry usually succeeds
   const res = await fetchJson<Res>(url, { signal, timeout }).catch(async (e) => {
@@ -297,4 +297,14 @@ export async function announcedPrefixes(asn: string, signal?: AbortSignal): Prom
       return !last || end - Date.parse(last + 'Z') < 2 * 864e5
     })
     .map((p) => p.prefix)
+}
+
+/**
+ * Address space registered to organisations in a country (ISO 3166-1 alpha-2), from the RIR
+ * delegation files. This is the country of registration, not where the addresses are used.
+ * Large countries are big answers: the United States is about 80,000 prefixes and 2 MB.
+ */
+export async function countryPrefixes(cc: string, signal?: AbortSignal): Promise<string[]> {
+  const d = await ripe<{ resources?: { ipv4?: string[]; ipv6?: string[] } }>('country-resource-list', cc.toUpperCase(), signal, 90000, '&v4_format=prefix')
+  return [...(d.resources?.ipv4 ?? []), ...(d.resources?.ipv6 ?? [])]
 }
