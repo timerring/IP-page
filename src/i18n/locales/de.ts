@@ -335,6 +335,23 @@ const de: Messages = {
   'geo.missing': 'Ohne Koordinaten: {names}',
   'geo.note': 'Das sind Schätzungen, nicht der Standort eines Geräts: Jeder Anbieter nennt den Mittelpunkt der Stadt, der Region oder des Landes, in dem er die Adresse vermutet. Ein Anbieter, der nur das Land kennt, setzt seine Markierung in die Mitte dieses Landes, was meist der Grund für einen weit entfernten Punkt ist. Der Konsens ist der gemeldete Standort mit der kleinsten Gesamtentfernung zu allen anderen.',
 
+  // registered country vs. location
+  'reg.title': 'Registrierungsland und Standort',
+  'reg.desc': 'Wo ein Adressblock registriert ist und wo er laut den Anbietern tatsächlich genutzt wird, sind zwei verschiedene Tatsachen. Stimmen beide überein, spricht man oft von einer „nativen IP“, andernfalls von einer „Broadcast-IP“.',
+  'reg.registered': 'Registriert in',
+  'reg.located': 'Verortet in',
+  'reg.sources': '{n} Anbieter',
+  'reg.same': 'Übereinstimmung',
+  'reg.differ': 'Abweichung',
+  'reg.split': 'Anbieter uneinig',
+  'reg.same.text': 'Alle {n} Anbieter verorten sie im Registrierungsland: {country}.',
+  'reg.differ.text': 'Registrierungsland: {country}. Keiner der {n} Anbieter verortet sie dort; die meisten nennen: {located}.',
+  'reg.split.text': '{a} Anbieter verorten sie im Registrierungsland ({country}), {b} in einem anderen Land.',
+  'reg.unregistered': 'Nicht in den Zuteilungsdaten der Registrierungsstellen enthalten (reservierter oder nicht zugeteilter Adressraum).',
+  'reg.noCountry': 'Der Eintrag enthält den Regionscode {code} statt eines Landes, daher gibt es nichts zu vergleichen.',
+  'reg.noLocated': 'Kein Anbieter hat ein Land zurückgegeben.',
+  'reg.note': 'Das Registrierungsland ist der Sitz der Organisation, die den Block hält. Es stammt aus den Zuteilungsdaten der fünf regionalen Internet-Registrierungsstellen und wird von Ihrem Browser über RIPEstat abgefragt. Adressen multinationaler Unternehmen und Anycast-Adressen weichen häufig ab, und eine Abweichung ist für sich genommen kein Risiko; sie bedeutet aber, dass manche Dienste die Adresse weiterhin dem Registrierungsland zuordnen können.',
+
   // IP type & risk flags
   'risk.title': 'IP-Typ und Risikomerkmale',
   'risk.desc': 'Was jeder Anbieter selbst über diese Adresse aussagt, unverändert wiedergegeben. Die Anbieter nutzen unterschiedliche Daten und Definitionen und widersprechen sich daher oft. Diese Website fasst sie nicht zu einem einzigen Urteil zusammen.',

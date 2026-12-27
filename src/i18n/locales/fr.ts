@@ -335,6 +335,23 @@ const fr: Messages = {
   'geo.missing': 'Sans coordonnées : {names}',
   'geo.note': 'Ce sont des estimations, pas la position d\'un appareil : chaque fournisseur indique le centre de la ville, de la région ou du pays où il pense que l\'adresse se trouve. Un fournisseur qui ne connaît que le pays place son marqueur au milieu de ce pays, ce qui explique le plus souvent un point éloigné des autres. Le consensus est la position dont la distance totale à toutes les autres est la plus faible.',
 
+  // registered country vs. location
+  'reg.title': 'Pays d\'enregistrement et localisation',
+  'reg.desc': 'Le pays où un bloc d\'adresses est enregistré et celui où les fournisseurs estiment qu\'il est réellement utilisé sont deux faits distincts. Une adresse pour laquelle ils coïncident est souvent appelée « IP native » ; dans le cas contraire, « IP broadcast ».',
+  'reg.registered': 'Enregistrée en',
+  'reg.located': 'Localisée en',
+  'reg.sources': '{n} fournisseurs',
+  'reg.same': 'Concordance',
+  'reg.differ': 'Discordance',
+  'reg.split': 'Fournisseurs en désaccord',
+  'reg.same.text': 'Les {n} fournisseurs la situent tous dans le pays d\'enregistrement : {country}.',
+  'reg.differ.text': 'Pays d\'enregistrement : {country}. Aucun des {n} fournisseurs ne l\'y situe ; la plupart indiquent : {located}.',
+  'reg.split.text': '{a} fournisseurs la situent dans le pays d\'enregistrement ({country}) ; {b} la situent ailleurs.',
+  'reg.unregistered': 'Absente des registres d\'attribution (espace réservé ou non attribué).',
+  'reg.noCountry': 'L\'enregistrement porte le code de région {code} au lieu d\'un pays : il n\'y a rien à comparer.',
+  'reg.noLocated': 'Aucun fournisseur n\'a renvoyé de pays.',
+  'reg.note': 'Le pays d\'enregistrement est celui où est établie l\'organisation titulaire du bloc. Il provient des registres d\'attribution des cinq registres internet régionaux, interrogés depuis votre navigateur via RIPEstat. Les adresses de multinationales et les adresses anycast diffèrent souvent, et une discordance n\'est pas un risque en soi ; elle signifie toutefois que certains services peuvent encore considérer l\'adresse comme située dans le pays d\'enregistrement.',
+
   // IP type & risk flags
   'risk.title': 'Type d\'IP et indicateurs de risque',
   'risk.desc': 'Ce que chaque fournisseur indique lui-même sur cette adresse, affiché tel quel. Les fournisseurs utilisent des données et des définitions différentes, et sont donc souvent en désaccord. Ce site ne les fusionne pas en un verdict unique.',

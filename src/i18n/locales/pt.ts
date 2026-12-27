@@ -335,6 +335,23 @@ const pt: Messages = {
   'geo.missing': 'Sem coordenadas: {names}',
   'geo.note': 'São estimativas, não a posição de um dispositivo: cada provedor informa o centro da cidade, região ou país onde acredita que o endereço está. Um provedor que só conhece o país coloca o marcador no meio desse país, que é o motivo mais comum de um ponto distante dos demais. O consenso é a localização com a menor distância total até todas as outras.',
 
+  // registered country vs. location
+  'reg.title': 'País de registro e localização',
+  'reg.desc': 'Onde um bloco de endereços está registrado e onde os provedores dizem que ele é realmente usado são dois fatos distintos. Um endereço em que os dois coincidem costuma ser chamado de "IP nativo"; quando diferem, de "IP broadcast".',
+  'reg.registered': 'Registrado em',
+  'reg.located': 'Localizado em',
+  'reg.sources': '{n} provedores',
+  'reg.same': 'Coincide',
+  'reg.differ': 'Não coincide',
+  'reg.split': 'Provedores divergem',
+  'reg.same.text': 'Todos os {n} provedores o localizam no país de registro: {country}.',
+  'reg.differ.text': 'País de registro: {country}. Nenhum dos {n} provedores o localiza lá; a maioria indica: {located}.',
+  'reg.split.text': '{a} provedores o localizam no país de registro ({country}); {b} o localizam em outro país.',
+  'reg.unregistered': 'Não consta nos registros de alocação (espaço reservado ou não alocado).',
+  'reg.noCountry': 'O registro traz o código de região {code} em vez de um país, então não há o que comparar.',
+  'reg.noLocated': 'Nenhum provedor retornou um país.',
+  'reg.note': 'O país de registro é onde fica a organização titular do bloco. Vem dos registros de alocação dos cinco registros regionais de internet, consultados pelo seu navegador por meio do RIPEstat. Endereços de empresas multinacionais e endereços anycast costumam diferir, e uma divergência não é um risco por si só; ela indica, porém, que alguns serviços ainda podem tratar o endereço como se estivesse no país de registro.',
+
   // IP type & risk flags
   'risk.title': 'Tipo de IP e indicadores de risco',
   'risk.desc': 'O que cada provedor diz por conta própria sobre este endereço, exibido exatamente como retornado. Os provedores usam dados e definições diferentes e, por isso, muitas vezes discordam. Este site não os combina em um veredito único.',

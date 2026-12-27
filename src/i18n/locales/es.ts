@@ -335,6 +335,23 @@ const es: Messages = {
   'geo.missing': 'Sin coordenadas: {names}',
   'geo.note': 'Son estimaciones, no la posición de un dispositivo: cada proveedor indica el centro de la ciudad, región o país donde cree que está la dirección. Un proveedor que solo conoce el país coloca su marcador en el centro de ese país, que es la causa habitual de un punto alejado de los demás. El consenso es la ubicación con la menor distancia total a todas las demás.',
 
+  // registered country vs. location
+  'reg.title': 'País de registro y ubicación',
+  'reg.desc': 'Dónde está registrado un bloque de direcciones y dónde dicen los proveedores que se usa realmente son dos hechos distintos. Una dirección en la que coinciden suele llamarse «IP nativa»; una en la que difieren, «IP de difusión».',
+  'reg.registered': 'Registrada en',
+  'reg.located': 'Ubicada en',
+  'reg.sources': '{n} proveedores',
+  'reg.same': 'Coincide',
+  'reg.differ': 'No coincide',
+  'reg.split': 'Los proveedores discrepan',
+  'reg.same.text': 'Los {n} proveedores la ubican en {country}, donde está registrada.',
+  'reg.differ.text': 'Está registrada en {country}, pero ninguno de los {n} proveedores la ubica allí; la mayoría indica {located}.',
+  'reg.split.text': '{a} proveedores la ubican en {country}, donde está registrada; {b} la ubican en otro país.',
+  'reg.unregistered': 'No figura en los registros de asignación (espacio reservado o sin asignar).',
+  'reg.noCountry': 'El registro contiene el código de región {code} en lugar de un país, así que no hay nada que comparar.',
+  'reg.noLocated': 'Ningún proveedor devolvió un país.',
+  'reg.note': 'El país de registro es donde tiene su sede la organización titular del bloque. Procede de los registros de asignación de los cinco registros regionales de internet, consultados desde tu navegador a través de RIPEstat. Las direcciones de empresas multinacionales y las direcciones anycast suelen diferir, y una discrepancia no es un riesgo por sí misma; sí implica que algunos servicios pueden seguir tratando la dirección como si estuviera en el país de registro.',
+
   // IP type & risk flags
   'risk.title': 'Tipo de IP e indicadores de riesgo',
   'risk.desc': 'Lo que cada proveedor dice por su cuenta sobre esta dirección, mostrado tal como lo devuelve. Los proveedores usan datos y definiciones distintos, por lo que a menudo no coinciden. Este sitio no los combina en un único veredicto.',
