@@ -308,3 +308,26 @@ export async function countryPrefixes(cc: string, signal?: AbortSignal): Promise
   const d = await ripe<{ resources?: { ipv4?: string[]; ipv6?: string[] } }>('country-resource-list', cc.toUpperCase(), signal, 90000, '&v4_format=prefix')
   return [...(d.resources?.ipv4 ?? []), ...(d.resources?.ipv6 ?? [])]
 }
+
+export interface Registration {
+  /** The block as the registry delegated it, which is usually wider than the routed prefix */
+  prefix: string
+  /** ISO 3166-1 alpha-2 code from the delegation record; a few old blocks carry a region code such as EU or AP instead */
+  cc: string
+  rir?: string
+}
+
+/**
+ * Where an address is registered, from the delegation statistics the five regional registries publish.
+ * Null for space that is reserved or not delegated to anyone.
+ */
+export async function registration(ip: string, signal?: AbortSignal): Promise<Registration | null> {
+  const [stats, rir] = await Promise.all([
+    ripe<{ located_resources?: Array<{ resource?: string; location?: string }> }>('rir-stats-country', ip, signal),
+    // 注册机构的名字只是补充信息，拿不到也不影响结论
+    ripe<{ rirs?: Array<{ rir?: string }> }>('rir', ip, signal).catch(() => null),
+  ])
+  const r = stats.located_resources?.[0]
+  if (!r?.location) return null
+  return { prefix: r.resource ?? '', cc: r.location.toUpperCase(), rir: rir?.rirs?.[0]?.rir }
+}

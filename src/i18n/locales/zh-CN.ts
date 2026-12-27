@@ -335,6 +335,23 @@ const zhCN: Messages = {
   'geo.missing': '未提供坐标：{names}',
   'geo.note': '这些坐标是估计值，不是设备的实际位置：每个数据源给出的是它认为该地址所在城市、地区或国家的中心点。只知道国家的数据源会把标记放在国家中央，这是出现离群点最常见的原因。共识位置是到其他所有定位总距离最小的那一个。',
 
+  // registered country vs. location
+  'reg.title': '注册国与定位国',
+  'reg.desc': '一段地址登记在哪个国家，和各数据源认为它实际在哪个国家使用，是两件事。两者一致的地址常被称为「原生 IP」，不一致的常被称为「广播 IP」。',
+  'reg.registered': '注册国',
+  'reg.located': '定位国',
+  'reg.sources': '{n} 个数据源',
+  'reg.same': '一致',
+  'reg.differ': '不一致',
+  'reg.split': '数据源有分歧',
+  'reg.same.text': '全部 {n} 个数据源都把它定位在注册国{country}。',
+  'reg.differ.text': '地址登记在{country}，但 {n} 个数据源都没有把它定位在那里，多数认为在{located}。',
+  'reg.split.text': '{a} 个数据源把它定位在注册国{country}，{b} 个定位在其他国家。',
+  'reg.unregistered': '注册机构的分配记录里没有这个地址（保留地址或尚未分配）。',
+  'reg.noCountry': '登记的是地区代码 {code} 而不是具体国家，无法比较。',
+  'reg.noLocated': '没有数据源返回国家。',
+  'reg.note': '注册国是持有这段地址的机构所在地，来自五个地区互联网注册机构的分配记录，由你的浏览器经 RIPEstat 直接查询。跨国公司的地址和任播地址经常不一致，不一致本身不代表有风险，但部分服务可能仍把这个地址当作在注册国。',
+
   // IP type & risk flags
   'risk.title': 'IP 类型与风险判定',
   'risk.desc': '各数据源自己对这个地址的判定，按返回结果原样列出。各家的数据和定义都不一样，结论经常不一致；本站不把它们合并成一个结论。',

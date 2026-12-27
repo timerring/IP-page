@@ -349,6 +349,23 @@ const en = {
   'geo.missing': 'No coordinates from: {names}',
   'geo.note': 'These are estimates, not the position of a device: each provider reports the centre of the city, region or country it believes the address is in. A provider that only knows the country puts its marker in the middle of that country, which is the usual reason for a point far from the others. The consensus is the reported location with the smallest total distance to all the others.',
 
+  // registered country vs. location
+  'reg.title': 'Registered country and location',
+  'reg.desc': 'Where a block of addresses is registered and where the providers say it is actually used are two separate facts. An address where they match is often called a "native IP"; one where they differ, a "broadcast IP".',
+  'reg.registered': 'Registered in',
+  'reg.located': 'Located in',
+  'reg.sources': '{n} providers',
+  'reg.same': 'Match',
+  'reg.differ': 'Mismatch',
+  'reg.split': 'Providers disagree',
+  'reg.same.text': 'All {n} providers place it in {country}, where it is registered.',
+  'reg.differ.text': 'It is registered in {country}, but none of the {n} providers place it there; most say {located}.',
+  'reg.split.text': '{a} providers place it in {country}, where it is registered; {b} place it elsewhere.',
+  'reg.unregistered': 'Not in the registries\' delegation records (reserved or unallocated space).',
+  'reg.noCountry': 'The record carries the region code {code} instead of a country, so there is nothing to compare.',
+  'reg.noLocated': 'No provider returned a country.',
+  'reg.note': 'The registered country is where the organisation holding the block is based. It comes from the delegation records of the five regional internet registries, queried from your browser through RIPEstat. Addresses of multinational companies and anycast addresses often differ, and a mismatch is not a risk by itself; it does mean some services may still treat the address as being in the registered country.',
+
   // IP type & risk flags
   'risk.title': 'IP type and risk flags',
   'risk.desc': 'What each provider itself says about this address, shown exactly as returned. Providers use different data and different definitions, so they often disagree. This site does not merge them into a single verdict.',

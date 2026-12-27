@@ -335,6 +335,23 @@ const zhTW: Messages = {
   'geo.missing': '未提供座標：{names}',
   'geo.note': '這些座標是估計值，不是裝置的實際位置：每個資料來源給出的是它認為該位址所在城市、地區或國家的中心點。只知道國家的資料來源會把標記放在國家中央，這是出現離群點最常見的原因。共識位置是到其他所有定位總距離最小的那一個。',
 
+  // registered country vs. location
+  'reg.title': '註冊國與定位國',
+  'reg.desc': '一段位址登記在哪個國家，和各資料來源認為它實際在哪個國家使用，是兩件事。兩者一致的位址常被稱為「原生 IP」，不一致的常被稱為「廣播 IP」。',
+  'reg.registered': '註冊國',
+  'reg.located': '定位國',
+  'reg.sources': '{n} 個資料來源',
+  'reg.same': '一致',
+  'reg.differ': '不一致',
+  'reg.split': '資料來源有分歧',
+  'reg.same.text': '全部 {n} 個資料來源都把它定位在註冊國{country}。',
+  'reg.differ.text': '位址登記在{country}，但 {n} 個資料來源都沒有把它定位在那裡，多數認為在{located}。',
+  'reg.split.text': '{a} 個資料來源把它定位在註冊國{country}，{b} 個定位在其他國家。',
+  'reg.unregistered': '註冊機構的分配記錄裡沒有這個位址（保留位址或尚未分配）。',
+  'reg.noCountry': '登記的是地區代碼 {code} 而不是具體國家，無法比較。',
+  'reg.noLocated': '沒有資料來源回傳國家。',
+  'reg.note': '註冊國是持有這段位址的機構所在地，來自五個區域網際網路註冊機構的分配記錄，由你的瀏覽器經 RIPEstat 直接查詢。跨國公司的位址和任播位址經常不一致，不一致本身不代表有風險，但部分服務可能仍把這個位址當作在註冊國。',
+
   // IP type & risk flags
   'risk.title': 'IP 類型與風險判定',
   'risk.desc': '各資料來源自己對這個位址的判定，依回傳結果原樣列出。各家的資料和定義都不一樣，結論經常不一致；本站不把它們合併成單一結論。',

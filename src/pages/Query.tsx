@@ -10,6 +10,7 @@ import { isIP, isIPv6 } from '../lib/ip'
 import { fetchJson, fetchWithTimeout } from '../lib/net'
 import { lookupMmdb, type MmdbName } from '../lib/mmdb'
 import { reverseLookup, type ForwardStatus } from '../lib/rdns'
+import { registration } from '../lib/ripe'
 
 const AsnInfo = lazy(() => import('../components/AsnInfo'))
 const GeoSpreadMap = lazy(() => import('../components/GeoSpreadMap'))
@@ -730,6 +731,112 @@ function GeoCard({ ip, offline }: { ip: string; offline: boolean }) {
   )
 }
 
+/** Region codes the registries used for a few old blocks: they name no single country */
+const REGION_CODES = new Set(['EU', 'AP', 'ZZ'])
+
+/**
+ * Registered country against the country the providers place the address in.
+ * Reuses the responses the table above already fetched; only the registry lookup is new.
+ */
+function RegCard({ ip }: { ip: string }) {
+  const { t, region } = useI18n()
+  const reg = useAsync((s) => registration(ip, s), [ip])
+  // null = 这个数据源失败了，或者没有给出国家代码
+  const [ccs, setCcs] = useState<Record<string, string | null>>({})
+
+  useEffect(() => {
+    let live = true
+    const put = (name: string, cc: string | null) => live && setCcs((c) => ({ ...c, [name]: cc }))
+    const code = (cc?: string) => (cc && /^[A-Za-z]{2}$/.test(cc) ? cc.toUpperCase() : null)
+    for (const p of ONLINE) lookup(p, ip).then((r) => put(p.name, code(r.cc)), () => put(p.name, null))
+    return () => {
+      live = false
+    }
+  }, [ip])
+
+  const tally = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const [name, cc] of Object.entries(ccs)) if (cc) m.set(cc, [...(m.get(cc) ?? []), name])
+    return [...m].sort((a, b) => b[1].length - a[1].length)
+  }, [ccs])
+  const waiting = ONLINE.length - Object.keys(ccs).length
+  const total = tally.reduce((n, [, names]) => n + names.length, 0)
+  const r = reg.data
+  const comparable = !!r && !REGION_CODES.has(r.cc)
+  const agree = comparable ? tally.find(([cc]) => cc === r.cc)?.[1].length ?? 0 : 0
+  const verdict = !comparable || waiting > 0 || !total ? null : agree === total ? 'same' : agree === 0 ? 'differ' : 'split'
+
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <div className="p-5 pb-4">
+        <h2 className="text-base font-semibold">{t('reg.title')}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{t('reg.desc')}</p>
+      </div>
+      <div className="grid gap-x-8 gap-y-4 border-t border-gray-200 p-5 sm:grid-cols-2">
+        <div>
+          <div className="text-xs text-gray-500">{t('reg.registered')}</div>
+          <div className="mt-1 text-sm">
+            {reg.loading ? (
+              <Skeleton w="9rem" />
+            ) : reg.error ? (
+              <ErrorText>{t('common.failedWith', { msg: reg.error.message })}</ErrorText>
+            ) : !r ? (
+              <span className="text-gray-500">{t('reg.unregistered')}</span>
+            ) : (
+              <>
+                <div className="font-medium">
+                  {comparable ? <><Flag cc={r.cc} />{region(r.cc)}</> : r.cc}
+                </div>
+                <div className="mt-0.5 text-xs text-gray-500">
+                  {[r.rir, r.prefix].filter(Boolean).join(' · ')}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-gray-500">{t('reg.located')}</div>
+          <div className="mt-1 space-y-1 text-sm">
+            {tally.map(([cc, names]) => (
+              <div key={cc} title={names.join(', ')}>
+                <span className="font-medium"><Flag cc={cc} />{region(cc)}</span>
+                <span className="text-gray-500"> · {t('reg.sources', { n: names.length })}</span>
+              </div>
+            ))}
+            {waiting > 0 ? <div className="text-xs text-gray-500">{t('geo.waiting', { n: waiting })}</div> : !total && <span className="text-gray-500">{t('reg.noLocated')}</span>}
+          </div>
+        </div>
+      </div>
+      {(verdict || (r && !comparable)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-gray-200 px-5 py-3.5 text-sm">
+          {verdict ? (
+            <>
+              <span
+                className={cx(
+                  'inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs leading-5 font-medium ring-1 ring-inset',
+                  verdict === 'same' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : verdict === 'differ' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-gray-50 text-gray-600 ring-gray-200',
+                )}
+              >
+                {t(`reg.${verdict}`)}
+              </span>
+              <span className="text-gray-700">
+                {verdict === 'same'
+                  ? t('reg.same.text', { n: total, country: region(r!.cc) })
+                  : verdict === 'differ'
+                    ? t('reg.differ.text', { n: total, country: region(r!.cc), located: region(tally[0][0]) })
+                    : t('reg.split.text', { a: agree, b: total - agree, country: region(r!.cc) })}
+              </span>
+            </>
+          ) : (
+            <span className="text-gray-500">{t('reg.noCountry', { code: r!.cc })}</span>
+          )}
+        </div>
+      )}
+      <p className="border-t border-gray-200 p-5 text-xs leading-relaxed text-gray-500">{t('reg.note')}</p>
+    </Card>
+  )
+}
+
 export default function Query() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
@@ -796,6 +903,7 @@ export default function Query() {
       </Card>
 
       {valid && <GeoCard key={`geo-${ip}`} ip={ip} offline={offline} />}
+      {valid && <RegCard key={`reg-${ip}`} ip={ip} />}
       {valid && <FlagsCard key={ip} ip={ip} />}
       {valid && <CloudCard key={`cloud-${ip}`} ip={ip} />}
       {valid && <RepCard key={`rep-${ip}`} ip={ip} />}
