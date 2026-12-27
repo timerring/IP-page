@@ -95,3 +95,44 @@ export async function reverseLookup(ip: string, signal: AbortSignal): Promise<Re
   )
   return { arpa, forwardType, resolver: resolver.name, hosts, omitted: Math.max(0, names.length - MAX_HOSTS) }
 }
+
+export interface ForwardResult {
+  resolver: string
+  /** False when the resolver answered NXDOMAIN: the name itself does not exist */
+  exists: boolean
+  v4: string[]
+  v6: string[]
+}
+
+/**
+ * A and AAAA records of a hostname, asked straight from the browser. This is the public resolver's
+ * view: a name behind a CDN resolves to other addresses on other networks.
+ */
+export async function resolveHost(host: string, signal: AbortSignal): Promise<ForwardResult> {
+  let lastError: unknown
+  for (const r of RESOLVERS) {
+    try {
+      const [a, aaaa] = await Promise.all([ask(r.url, host, RR_TYPES.A, signal), ask(r.url, host, RR_TYPES.AAAA, signal)])
+      // SERVFAIL 可能只是这一家的问题，换下一家再试
+      if (a.rcode === SERVFAIL || aaaa.rcode === SERVFAIL) {
+        lastError = new Error(rcodeName(SERVFAIL))
+        continue
+      }
+      for (const m of [a, aaaa]) if (m.rcode !== NOERROR && m.rcode !== NXDOMAIN) throw new Error(rcodeName(m.rcode))
+      const pick = (m: DnsMessage, type: number, family: Family) => [
+        ...new Set(
+          m.answers
+            .filter((x) => x.type === type)
+            .map((x) => parse(x.data))
+            .filter((x) => x != null && x.family === family)
+            .map((x) => (family === 4 ? formatV4(x!.value) : formatV6(x!.value))),
+        ),
+      ]
+      return { resolver: r.name, exists: a.rcode !== NXDOMAIN, v4: pick(a, RR_TYPES.A, 4), v6: pick(aaaa, RR_TYPES.AAAA, 6) }
+    } catch (e) {
+      if (signal.aborted) throw e
+      lastError = e
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+}

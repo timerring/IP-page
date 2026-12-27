@@ -109,3 +109,30 @@ export function lookupGeo(ip: string): Promise<GeoSummary> {
   }
   return p
 }
+
+export type Target = { kind: 'ip'; ip: string } | { kind: 'host'; host: string }
+
+const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+/**
+ * What a lookup box was given: an IP address, or a hostname to resolve first. Accepts a pasted URL,
+ * a host:port pair and a bracketed IPv6 address; null when it is neither.
+ */
+export function parseTarget(input: string): Target | null {
+  const v = input.trim()
+  if (!v) return null
+  if (isIP(v)) return { kind: 'ip', ip: v }
+  let host: string
+  try {
+    // URL 负责去掉协议、路径、端口，并把中文等国际化域名转成 punycode
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `http://${v}`).hostname
+  } catch {
+    return null
+  }
+  host = host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()
+  if (isIP(host)) {
+    // URL 会把 8.8.8、1、0x7f.1 这类写法补全成另一个 IPv4 地址；输入里没有原样出现的一律当作无效
+    return host.includes(':') || v.includes(host) ? { kind: 'ip', ip: host } : null
+  }
+  return HOSTNAME.test(host) ? { kind: 'host', host } : null
+}
