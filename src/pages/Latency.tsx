@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import PathMap, { type PathStop } from '../components/PathMap'
 import { Card, CopyButton, Flag, PageHeader, Skeleton, Table, cx, td } from '../components/ui'
 import { useI18n } from '../i18n'
 import { useAsync, usePersistentState } from '../lib/hooks'
+import { locateHops, placeHops, routeAddresses, type Spot } from '../lib/hopgeo'
 import {
   CONTINENTS,
   DNS_TYPES,
@@ -382,7 +384,30 @@ function DnsDetail({ row }: { row: Row }) {
 
 const lossCls = (loss: number) => (loss >= 50 ? 'text-red-500' : loss > 0 ? 'text-amber-600' : 'text-gray-500')
 
-function HopTable({ hops }: { hops: Hop[] }) {
+/** Where the route map put a hop, or why it could not */
+function SpotCell({ spot }: { spot: Spot }) {
+  const { t, region } = useI18n()
+  const km = (n: number) => t('geo.km', { n: Math.round(n).toLocaleString('en-US') })
+  if (spot.kind === 'ok') {
+    return (
+      <>
+        <Flag cc={spot.place.cc} />
+        {spot.place.city || (spot.place.cc ? region(spot.place.cc) : '')}
+      </>
+    )
+  }
+  if (spot.kind === 'far') {
+    const where = [spot.place.city, spot.place.cc && region(spot.place.cc)].filter(Boolean).join(', ')
+    return (
+      <span className="cursor-help text-amber-600 underline decoration-dotted" title={t('lat.map.s.farHint', { place: where, km: km(spot.km), ms: spot.ms, max: km(spot.maxKm) })}>
+        {t('lat.map.s.far')}
+      </span>
+    )
+  }
+  return <span className="text-gray-400">{spot.kind === 'private' ? t('lat.map.s.private') : t('lat.map.s.unknown')}</span>
+}
+
+function HopTable({ hops, spots, active, onActive }: { hops: Hop[]; spots?: Spot[]; active?: number[]; onActive?: (nos: number[]) => void }) {
   const { t } = useI18n()
   const th = 'px-3 py-1.5 font-medium whitespace-nowrap'
   const cell = 'px-3 py-1.5 whitespace-nowrap align-top'
@@ -394,6 +419,7 @@ function HopTable({ hops }: { hops: Hop[] }) {
             <th className={cx(th, 'w-8 text-right')}>#</th>
             <th className={th}>{t('lat.mtr.col.host')}</th>
             <th className={th}>ASN</th>
+            {spots && <th className={th}>{t('lat.map.col.location')}</th>}
             <th className={cx(th, 'text-right')}>{t('lat.col.loss')}</th>
             <th className={cx(th, 'text-right')}>{t('lat.mtr.col.rcvd')}</th>
             <th className={cx(th, 'text-right')}>{t('lat.mtr.col.avg')}</th>
@@ -404,10 +430,15 @@ function HopTable({ hops }: { hops: Hop[] }) {
         </thead>
         <tbody className="divide-y divide-gray-50 font-mono tabular-nums">
           {hops.map((h, i) => (
-            <tr key={i}>
+            <tr
+              key={i}
+              className={cx(active?.includes(i + 1) && 'bg-blue-50')}
+              onMouseEnter={spots?.[i]?.kind === 'ok' ? () => onActive?.([i + 1]) : undefined}
+              onMouseLeave={spots?.[i]?.kind === 'ok' ? () => onActive?.([]) : undefined}
+            >
               <td className={cx(cell, 'text-right text-gray-400')}>{i + 1}</td>
               {h.address == null ? (
-                <td className={cx(cell, 'text-gray-400')} colSpan={8}>
+                <td className={cx(cell, 'text-gray-400')} colSpan={spots ? 9 : 8}>
                   * * * <span className="ml-1 font-sans">{t('lat.mtr.noReply')}</span>
                 </td>
               ) : (
@@ -419,6 +450,7 @@ function HopTable({ hops }: { hops: Hop[] }) {
                     {h.hostname && <div className="text-gray-400">{h.address}</div>}
                   </td>
                   <td className={cx(cell, 'text-gray-500')}>{h.asns.length ? h.asns.map((a) => `AS${a}`).join(', ') : '—'}</td>
+                  {spots && <td className={cx(cell, 'font-sans')}>{spots[i] && <SpotCell spot={spots[i]} />}</td>}
                   <td className={cx(cell, 'text-right', lossCls(h.loss))}>{h.loss}%</td>
                   <td className={cx(cell, 'text-right text-gray-500')}>
                     {h.rcv}/{h.sent}
@@ -437,9 +469,87 @@ function HopTable({ hops }: { hops: Hop[] }) {
   )
 }
 
+type RouteGeo = { state: 'loading' } | { state: 'done'; spots: Spot[]; failed: boolean }
+
+/**
+ * Locate the hops of a finished trace. The lookups go from the visitor's browser straight to the
+ * geolocation providers, never through this site, so nobody shares a rate limit.
+ */
+function useRouteGeo(row: Row, enabled: boolean): RouteGeo | null {
+  const hops = row.hops
+  const ips = useMemo(() => (enabled && hops ? routeAddresses(hops) : null), [enabled, hops])
+  const key = ips?.join(',')
+  const [geo, setGeo] = useState<{ key: string; spots: Spot[]; failed: boolean } | null>(null)
+  useEffect(() => {
+    if (!ips || !hops) return
+    const ctrl = new AbortController()
+    locateHops(ips, ctrl.signal)
+      .then(({ places, failed }) => {
+        const origin = row.lat != null && row.lon != null ? { lat: row.lat, lon: row.lon } : undefined
+        setGeo({ key: ips.join(','), spots: placeHops(hops, origin, places), failed })
+      })
+      .catch(() => {
+        /* aborted: the map was closed or the trace changed */
+      })
+    return () => ctrl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for ips and hops
+  }, [key])
+  if (key == null) return null
+  return geo && geo.key === key ? { state: 'done', spots: geo.spots, failed: geo.failed } : { state: 'loading' }
+}
+
+/** The map of one trace, with a line saying how much of the route could be placed */
+function RouteMap({ row, hops, geo, active, onActive }: { row: Row; hops: Hop[]; geo: RouteGeo; active: number[]; onActive: (nos: number[]) => void }) {
+  const { t, region } = useI18n()
+  const [tilesFailed, setTilesFailed] = useState(false)
+  const spots = geo.state === 'done' ? geo.spots : null
+  const stops = useMemo(() => {
+    const out: PathStop[] = []
+    let gap = false
+    spots?.forEach((s, i) => {
+      if (s.kind !== 'ok') {
+        gap = true
+        return
+      }
+      const h = hops[i]
+      const where = [s.place.city, s.place.cc && region(s.place.cc)].filter(Boolean).join(', ')
+      out.push({ no: i + 1, lat: s.place.lat, lon: s.place.lon, label: `${i + 1}. ${h.hostname ?? h.address} · ${where}`, gap, target: i === hops.length - 1 && !!row.reached })
+      gap = false
+    })
+    return out
+  }, [spots, hops, region, row.reached])
+  const origin = useMemo(
+    () => (row.lat != null && row.lon != null ? { lat: row.lat, lon: row.lon, label: `${t('lat.map.probe')} · ${[row.city, region(row.cc)].filter(Boolean).join(', ')}` } : undefined),
+    [row.lat, row.lon, row.city, row.cc, region, t],
+  )
+  const p = 'px-4 py-2.5 text-xs leading-relaxed text-gray-500'
+
+  if (!spots) return <p className={p}>{t('lat.map.locating', { n: routeAddresses(hops).length })}</p>
+  const sources = [...new Set(spots.flatMap((s) => (s.kind === 'ok' || s.kind === 'far' ? [s.place.source] : [])))]
+  return (
+    <>
+      {stops.length === 0 ? (
+        <p className={p}>{geo.state === 'done' && geo.failed ? t('lat.map.lookupFailed') : t('lat.map.none')}</p>
+      ) : (
+        <>
+          <p className={p}>
+            <span className="font-medium text-gray-700">{t('lat.map.summary', { placed: stops.length, total: hops.length })}</span> {t('lat.map.legend')}
+          </p>
+          {tilesFailed ? <p className={cx(p, 'border-t border-gray-100')}>{t('lat.map.tilesFailed')}</p> : <PathMap origin={origin} stops={stops} active={active} onActive={onActive} onTilesFailed={() => setTilesFailed(true)} />}
+        </>
+      )}
+      {sources.length > 0 && <p className={cx(p, 'border-b border-gray-100')}>{t('lat.map.note', { source: sources.join(', ') })}</p>}
+    </>
+  )
+}
+
 function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
   const { t, region } = useI18n()
   const hops = row.hops ?? []
+  const [showMap, setShowMap] = useState(false)
+  const [active, setActive] = useState<number[]>([])
+  const mapOn = showMap && open && row.status !== 'pending' && hops.length > 0
+  const geo = useRouteGeo(row, mapOn)
   return (
     <Card className="overflow-hidden">
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50">
@@ -480,8 +590,9 @@ function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: (
       </button>
       {open && (
         <div className="border-t border-gray-100">
+          {mapOn && geo && <RouteMap row={row} hops={hops} geo={geo} active={active} onActive={setActive} />}
           {hops.length ? (
-            <HopTable hops={hops} />
+            <HopTable hops={hops} spots={mapOn && geo?.state === 'done' ? geo.spots : undefined} active={active} onActive={setActive} />
           ) : row.status === 'pending' ? (
             <div className="px-4 py-3">
               <Skeleton w="60%" />
@@ -489,9 +600,19 @@ function MtrCard({ row, open, onToggle }: { row: Row; open: boolean; onToggle: (
           ) : (
             <p className="px-4 py-3 text-xs text-gray-500">{row.error}</p>
           )}
-          {row.raw && row.status !== 'pending' && (
-            <div className="border-t border-gray-50 px-3 py-1.5">
-              <RawCopy text={row.raw} />
+          {row.status !== 'pending' && (hops.length > 0 || row.raw) && (
+            <div className="flex items-center justify-between gap-3 border-t border-gray-50 px-3 py-1.5">
+              {hops.length > 0 ? (
+                <button type="button" aria-pressed={showMap} onClick={() => setShowMap((v) => !v)} className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden>
+                    <path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />
+                  </svg>
+                  {t(showMap ? 'lat.map.hide' : 'lat.map.show')}
+                </button>
+              ) : (
+                <span />
+              )}
+              {row.raw && <RawCopy text={row.raw} />}
             </div>
           )}
         </div>

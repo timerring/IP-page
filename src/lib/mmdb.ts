@@ -1,4 +1,5 @@
 import { Buffer } from 'buffer'
+import { registerCityDb } from './mmdb-loaded'
 
 // mmdb-lib 依赖 Node 的 Buffer，浏览器里需要先挂上 polyfill
 ;(globalThis as unknown as { Buffer: typeof Buffer }).Buffer ??= Buffer
@@ -58,7 +59,10 @@ function load<T>(name: MmdbName, kind: Kind, family: 4 | 6, onProgress?: (bytes:
     const urls = n === 1 ? [file] : Array.from({ length: n }, (_, i) => `${file}.part-${String(i).padStart(3, '0')}`)
     p = (async () => {
       const [{ Reader }, bytes] = await Promise.all([import('mmdb-lib'), download(urls, onProgress)])
-      return new Reader(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)) as unknown as Reader<unknown>
+      const reader = new Reader(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)) as unknown as Reader<unknown>
+      // lets the MTR route map reuse the database instead of asking an online provider
+      if (kind === 'city') registerCityDb(name, family, reader as Reader<FlatCity>)
+      return reader
     })()
     p.catch(() => readers.delete(key))
     readers.set(key, p)

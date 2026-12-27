@@ -77,6 +77,9 @@ export interface Row {
   continent?: Continent
   asn?: number
   network?: string
+  /** where Globalping says the probe is (city level) */
+  lat?: number
+  lon?: number
   status: 'pending' | 'ok' | 'failed'
   address?: string
   min?: number
@@ -173,7 +176,7 @@ export async function fetchQuota(token?: string, signal?: AbortSignal): Promise<
 }
 
 interface GpResult {
-  probe: { continent: Continent; country: string; city: string; asn: number; network: string }
+  probe: { continent: Continent; country: string; city: string; asn: number; network: string; latitude?: number; longitude?: number }
   result: {
     status: 'in-progress' | 'finished' | 'failed' | 'offline'
     resolvedAddress?: string | null
@@ -209,11 +212,16 @@ interface GpHop {
   stats: { min: number; max: number; avg: number; total: number; loss: number; rcv: number; stDev: number }
 }
 
+/** What every mode knows about a probe before its result arrives */
+function baseRow(r: GpResult, i: number): Row {
+  const p = r.probe
+  return { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, lat: p.latitude, lon: p.longitude, status: 'pending' }
+}
+
 const round1 = (n: number | null | undefined) => (n == null ? undefined : Math.round(n * 10) / 10)
 
 function gpRow(r: GpResult, i: number): Row {
-  const p = r.probe
-  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const base = baseRow(r, i)
   const res = r.result
   if (res.status === 'in-progress') return base
   const s = res.stats
@@ -243,8 +251,7 @@ function hopOf(h: GpHop): Hop {
 
 /** MTR row: the summary numbers come from the last hop, which is the target when the trace got through */
 function mtrRow(r: GpResult, i: number): Row {
-  const p = r.probe
-  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const base = baseRow(r, i)
   const res = r.result
   const hops = (res.hops ?? []).map(hopOf)
   if (res.status === 'in-progress') return { ...base, hops }
@@ -264,8 +271,7 @@ const lastLine = (raw: string | undefined) => raw?.trim().split('\n').pop()
 
 /** HTTP row: any HTTP response counts as an answer, whatever its status code */
 function httpRow(r: GpResult, i: number): Row {
-  const p = r.probe
-  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const base = baseRow(r, i)
   const res = r.result
   if (res.status === 'in-progress') return base
   const address = res.resolvedAddress ?? undefined
@@ -304,8 +310,7 @@ function httpRow(r: GpResult, i: number): Row {
 
 /** DNS row: an NXDOMAIN or an empty answer is still an answer from the resolver */
 function dnsRow(r: GpResult, i: number): Row {
-  const p = r.probe
-  const base: Row = { key: `gp${i}`, cc: p.country, city: p.city, continent: p.continent, asn: p.asn, network: p.network, status: 'pending' }
+  const base = baseRow(r, i)
   const res = r.result
   if (res.status === 'in-progress') return base
   if (res.statusCode == null) return { ...base, status: 'failed', error: lastLine(res.rawOutput) || res.status, raw: res.rawOutput }
