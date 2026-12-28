@@ -34,6 +34,7 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/mac-lookup', label: 'nav.mac', title: 'nav.mac.title' },
     { to: '/outages', label: 'nav.outages', title: 'nav.outages.title' },
     { to: '/censorship', label: 'nav.cen', title: 'nav.cen.title' },
+    { to: '/headers', label: 'nav.hdr', title: 'nav.hdr.title' },
   ],
 ]
 const NAV = NAV_ROWS.flat()

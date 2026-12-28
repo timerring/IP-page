@@ -27,6 +27,7 @@
 | MAC 查询 | `/mac-lookup` | 查 MAC 地址的厂商和地址类型，支持各种写法、OUI 前缀、EUI-64、带 EUI-64 接口标识的 IPv6 地址，也可粘贴整段 arp / ip neigh / 交换机表；数据是 IEEE 官方注册库（`public/oui/`），在浏览器本地查询 |
 | 全球断网事件 | `/outages` | 本站 `/api/outages` 合并 Cloudflare Radar 的「已核实中断」与「流量异常」两个接口（最近 30 天），按主体和开始时间去重，边缘缓存 15 分钟；需要配置 `CLOUDFLARE_RADAR_TOKEN`，数据按 CC BY-NC 4.0 授权 |
 | 网站封锁检测 | `/censorship?q=` | 本站 `/api/censorship` 代查 OONI 公开聚合接口（web_connectivity，按国家 × 封锁方式分组），前端依次查询 `www.` 与裸域名两个主机名后合并，按异常占比把各国分为「确认被封锁 / 很可能被封锁 / 部分干扰」；OONI 数据库约 10 秒超时，热门域名查不动 30 天时自动回退到 14 天、7 天；成功结果边缘缓存 12 小时，失败缓存 10 分钟 |
+| 网站响应头检查 | `/headers?url=` | 浏览器直接请 Globalping 的探测节点发起 HTTP 请求（不经过本站），展示响应头；3xx 跳转由同一个节点逐跳跟踪，最多 8 跳。对最后一个响应检查 HSTS、CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy 等安全响应头和 Cookie 标记，并按响应头特征识别 CDN、服务器、缓存状态、压缩和 HTTP/3 |
 
 ## 命令行
 

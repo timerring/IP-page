@@ -119,7 +119,7 @@ export class GlobalpingError extends Error {
 
 // ---------- locations ----------
 
-type Location = { magic?: string; country?: string; continent?: Continent; limit?: number }
+export type Location = { magic?: string; country?: string; continent?: Continent; limit?: number }
 
 export type Preset = 'world' | 'continents' | 'china' | 'asia' | 'europe' | 'americas' | 'custom'
 export const PRESETS: Preset[] = ['world', 'continents', 'china', 'asia', 'europe', 'americas', 'custom']
@@ -396,14 +396,16 @@ export interface RunOptions {
   port: number
   http?: { method: HttpMethod; protocol: HttpProto; port?: number; path: string; query: string }
   dns?: { type: DnsType; resolver?: string }
-  locations: Location[]
+  /** where to run it, or the id of an earlier measurement to reuse the very same probes */
+  locations: Location[] | string
   token?: string
   signal: AbortSignal
   onRows: (rows: Row[]) => void
   onQuota: (q: Quota) => void
 }
 
-export async function runGlobalping(o: RunOptions): Promise<void> {
+/** Resolves with the measurement id once every probe is done (or the wait runs out) */
+export async function runGlobalping(o: RunOptions): Promise<string> {
   let measurementOptions: Record<string, unknown>
   if (o.mode === 'http') {
     const h = o.http ?? { method: 'HEAD', protocol: 'HTTPS', path: '/', query: '' }
@@ -444,8 +446,9 @@ export async function runGlobalping(o: RunOptions): Promise<void> {
     if (!r.ok) continue
     const m = (await r.json()) as { status: string; results: GpResult[] }
     o.onRows(m.results.map(toRow))
-    if (m.status !== 'in-progress') return
+    if (m.status !== 'in-progress') return id
   }
+  return id
 }
 
 // ---------- helpers ----------
