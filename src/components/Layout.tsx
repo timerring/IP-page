@@ -32,6 +32,8 @@ const NAV_ROWS: NavItem[][] = [
     { to: '/ip-calc', label: 'nav.calc', title: 'nav.calc.title' },
     { to: '/ip-ranges', label: 'nav.ranges', title: 'nav.ranges.title' },
     { to: '/mac-lookup', label: 'nav.mac', title: 'nav.mac.title' },
+    { to: '/mail-check', label: 'nav.mail', title: 'nav.mail.title' },
+    { to: '/mail-headers', label: 'nav.mailHdr', title: 'nav.mailHdr.title' },
     { to: '/outages', label: 'nav.outages', title: 'nav.outages.title' },
     { to: '/censorship', label: 'nav.cen', title: 'nav.cen.title' },
     { to: '/headers', label: 'nav.hdr', title: 'nav.hdr.title' },

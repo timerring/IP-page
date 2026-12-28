@@ -25,6 +25,8 @@
 | IP 计算器 | `/ip-calc` | 输入 IPv4 / IPv6 地址、CIDR、地址范围、网段列表或纯数字，自动识别类型，给出网络 / 广播地址、各种写法、子网划分、范围转 CIDR、地址类型等；全部在浏览器本地计算（`src/lib/ipcalc.ts`） |
 | IP 段导出 | `/ip-ranges?q=` | 输入 AS 号或两位国家代码（可多个），由浏览器直连 RIPEstat 取该网络当前宣告的前缀，或注册在该国的地址空间；合并重叠和相邻网段后，输出为 CIDR、Clash、Surge / Loon、sing-box、ipset、nftables、nginx geo、MikroTik 格式，可复制或下载。按国家导出的是注册地，不是实际使用地 |
 | MAC 查询 | `/mac-lookup` | 查 MAC 地址的厂商和地址类型，支持各种写法、OUI 前缀、EUI-64、带 EUI-64 接口标识的 IPv6 地址，也可粘贴整段 arp / ip neigh / 交换机表；数据是 IEEE 官方注册库（`public/oui/`），在浏览器本地查询 |
+| 邮件域名体检 | `/mail-check?domain=` | 输入域名或邮箱地址，由浏览器经 DNS-over-HTTPS（Cloudflare → Google → DNSPod 依次回退）查 MX、SPF、DKIM、DMARC，以及 MTA-STS、TLS 报告、BIMI 三项可选记录，逐项给出「正常 / 注意 / 有问题」。SPF 会跟进 include / redirect 并统计查询次数是否超过 10 次；DMARC 没有自己的记录时逐级向上找父域；DKIM 选择器无法枚举，所以探测约 60 个常用选择器名，也可手动填写，RSA 公钥会算出位数。只读 DNS，不连接邮件服务器 |
+| 邮件头分析 | `/mail-headers` | 粘贴一封邮件的原始头部，在浏览器本地解析：按经过顺序列出每一跳 Received（来源主机与 IP、接收方、协议、是否加密、时间、与上一跳的间隔），收信服务器记录的 SPF / DKIM / DMARC 结论（Authentication-Results，没有时退到 ARC-Authentication-Results 或 Received-SPF），以及发件域与 DKIM 签名域、退信地址域是否一致。头部内容不上传，只有其中的公网 IP 会发给 ip.sb 查归属地 |
 | 全球断网事件 | `/outages` | 本站 `/api/outages` 合并 Cloudflare Radar 的「已核实中断」与「流量异常」两个接口（最近 30 天），按主体和开始时间去重，边缘缓存 15 分钟；需要配置 `CLOUDFLARE_RADAR_TOKEN`，数据按 CC BY-NC 4.0 授权 |
 | 网站封锁检测 | `/censorship?q=` | 本站 `/api/censorship` 代查 OONI 公开聚合接口（web_connectivity，按国家 × 封锁方式分组），前端依次查询 `www.` 与裸域名两个主机名后合并，按异常占比把各国分为「确认被封锁 / 很可能被封锁 / 部分干扰」；OONI 数据库约 10 秒超时，热门域名查不动 30 天时自动回退到 14 天、7 天；成功结果边缘缓存 12 小时，失败缓存 10 分钟 |
 | 网站响应头检查 | `/headers?url=` | 浏览器直接请 Globalping 的探测节点发起 HTTP 请求（不经过本站），展示响应头；3xx 跳转由同一个节点逐跳跟踪，最多 8 跳。对最后一个响应检查 HSTS、CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy 等安全响应头和 Cookie 标记，并按响应头特征识别 CDN、服务器、缓存状态、压缩和 HTTP/3 |
