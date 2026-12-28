@@ -14,6 +14,7 @@ const Query = lazy(() => import('./pages/Query'))
 const IpCalc = lazy(() => import('./pages/IpCalc'))
 const IpRanges = lazy(() => import('./pages/IpRanges'))
 const Whois = lazy(() => import('./pages/Whois'))
+const Certs = lazy(() => import('./pages/Certs'))
 const AsnProfile = lazy(() => import('./pages/AsnProfile'))
 const AdBlock = lazy(() => import('./pages/AdBlock'))
 const Fingerprint = lazy(() => import('./pages/Fingerprint'))
@@ -58,6 +59,7 @@ export default function App() {
             <Route path="ip-ranges" element={<IpRanges />} />
             <Route path="mac-lookup" element={<MacLookup />} />
             <Route path="whois" element={<Whois />} />
+            <Route path="certs" element={<Certs />} />
             <Route path="asn" element={<AsnProfile />} />
             <Route path="adblock-test" element={<AdBlock />} />
             <Route path="fingerprint" element={<Fingerprint />} />
