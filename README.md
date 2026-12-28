@@ -13,6 +13,7 @@
 | 全球延迟 | `/latency` | 浏览器直连 Globalping 公开接口，由其志愿者探针网络从各大洲 / 国家发起测量，四种模式：Ping（ICMP 或 TCP）、MTR、HTTP、DNS；MTR 结果可把路由画在地图上，各跳的位置依次取已加载的离线库、ipwho.is、GeoJS |
 | IP 洞察 | `/query?ip=` | 11 个在线数据源 + 浏览器内加载 DB-IP / GeoLite2 离线库（mmdb）；另逐家列出 6 个数据源对机房 / VPN / 代理 / Tor 的判定，以及 StopForumSpam、OTX、Shodan 的滥用与暴露记录，均不做合并。除 IP-API、ipapi.is 经本站 `/api/lookup` 转发外，都由访问者浏览器直连；把各数据源给出的坐标画在同一张地图上，标出偏离多数的数据源；对照 9 家云厂商自己公布的 IP 段（`public/cloud/`），标出地址属于哪家云、哪个区域和服务；对比地址的注册国（RIPEstat 的 RIR 分配记录，浏览器直连）与各数据源的定位国，标出一致 / 不一致；显示地址的反向解析（PTR）并正向验证；ASN 与路由信息（RIPEstat，含上游拓扑和前缀宣告历史）；也可以输入域名，由浏览器经 DoH 解析后选择地址查询 |
 | Whois | `/whois?q=` | 本站 `/api/whois`：按 IANA 引导注册表找到权威 RDAP 服务器查询域名、IP / 网段、AS 号；没有 RDAP 的域名后缀（.cn、.de、.io 等）回退到 43 端口 WHOIS（先问 `whois.iana.org` 得到该后缀的服务器）；结果边缘缓存 1 小时 |
+| 证书与子域名查询 | `/certs?domain=` | 从证书透明度日志读取一个域名签发过的证书，汇总其中出现过的子域名、签发机构和到期时间，并逐个解析子域名（浏览器直连 DoH）。默认用 Cert Spotter（只含未过期证书，每次最多读 4 页），可手动切到 crt.sh 查含过期证书的完整历史。全部由访问者浏览器直连，不经过本站 Functions |
 | 网速测试 | `/speed-test` | Cloudflare 开源测速库 `@cloudflare/speedtest`，在浏览器内对 `speed.cloudflare.com` 测下载、上传、延迟；连不上时回退到本站的 `/api/speed/down`、`/api/speed/up`；已关闭向 Cloudflare 上报结果 |
 | 云区域延迟 | `/cloud-latency` | 浏览器直接请求 AWS、Google Cloud、Azure、阿里云、腾讯云部署在各区域内的接口（DynamoDB、Cloud Storage 区域端点、认知服务、OSS、COS），首次请求建立连接后取随后 4 次中最快的一次；区域列表在 `src/lib/cloudLatency.ts` |
 | 连接安全 | `/connection-security` | 6 项检查，全部是浏览器实际发出的请求：TLS 1.3、ECH、抗量子密钥交换（读 `crypto.cloudflare.com` 的 trace）；HTTP/3（请求几个支持 HTTP/3 的站点）；DNSSEC 校验（成对加载签名正确与故意签错的域名）；RPKI 路由过滤（`valid` / `invalid.rpki.isbgpsafeyet.com`） |
