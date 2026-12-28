@@ -16,6 +16,7 @@ const IpRanges = lazy(() => import('./pages/IpRanges'))
 const MailCheck = lazy(() => import('./pages/MailCheck'))
 const MailHeaders = lazy(() => import('./pages/MailHeaders'))
 const Whois = lazy(() => import('./pages/Whois'))
+const Certs = lazy(() => import('./pages/Certs'))
 const AsnProfile = lazy(() => import('./pages/AsnProfile'))
 const AdBlock = lazy(() => import('./pages/AdBlock'))
 const Fingerprint = lazy(() => import('./pages/Fingerprint'))
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="mail-check" element={<MailCheck />} />
             <Route path="mail-headers" element={<MailHeaders />} />
             <Route path="whois" element={<Whois />} />
+            <Route path="certs" element={<Certs />} />
             <Route path="asn" element={<AsnProfile />} />
             <Route path="adblock-test" element={<AdBlock />} />
             <Route path="fingerprint" element={<Fingerprint />} />
